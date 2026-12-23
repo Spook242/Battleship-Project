@@ -30,11 +30,13 @@ async register(username, password) {
         return await response.json();
     },
 
-    async createGame(username) {
+    async createGame(token) {
         const response = await fetch(`${API_URL}/new`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ username })
+            headers: {
+                "Content-Type": "application/json",
+                "Authorization": "Bearer " + token
+            }
         });
 
         if (!response.ok) throw new Error("Error creating game.");

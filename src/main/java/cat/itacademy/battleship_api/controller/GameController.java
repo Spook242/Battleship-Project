@@ -1,6 +1,7 @@
 package cat.itacademy.battleship_api.controller;
 
-import cat.itacademy.battleship_api.dto.*;
+import cat.itacademy.battleship_api.dto.FireRequest;
+import cat.itacademy.battleship_api.dto.PlayerScoreDTO;
 import cat.itacademy.battleship_api.model.Game;
 import cat.itacademy.battleship_api.model.Ship;
 import cat.itacademy.battleship_api.service.GameService;
@@ -10,6 +11,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -24,36 +26,36 @@ public class GameController {
     private final GameService gameService;
 
 
-    @Operation(summary = "Inicia una nueva partida", description = "Recibe un usuario y devuelve el ID de la partida y el token JWT.")
+    @Operation(summary = "Inicia una nueva partida", description = "Crea una nueva partida para el usuario autenticado mediante JWT.")
     @PostMapping("/new")
-    public ResponseEntity<GameStartResponse> createGame(@Valid @RequestBody StartGameRequest request) {
-        GameStartResponse response = gameService.startNewGame(request.getUsername());
-        return new ResponseEntity<>(response, HttpStatus.CREATED);
+    public ResponseEntity<Game> createGame(Authentication authentication) {
+        Game game = gameService.startNewGame(authentication.getName());
+        return new ResponseEntity<>(game, HttpStatus.CREATED);
     }
 
 
-    @Operation(summary = "Coloca los barcos e inicia la batalla", description = "Recibe la lista de barcos posicionados por el jugador.")
+    @Operation(summary = "Coloca los barcos e inicia la batalla", description = "Recibe la lista de barcos posicionados por el jugador propietario de la partida.")
     @PostMapping("/{gameId}/start-battle")
-    public ResponseEntity<Game> startBattle(@PathVariable String gameId, @RequestBody List<Ship> ships) {
+    public ResponseEntity<Game> startBattle(@PathVariable String gameId, @RequestBody List<Ship> ships, Authentication authentication) {
 
-        Game game = gameService.startBattle(gameId, ships);
+        Game game = gameService.startBattle(gameId, ships, authentication.getName());
         return ResponseEntity.ok(game);
     }
 
 
-    @Operation(summary = "Realizar un disparo", description = "El jugador envía una coordenada (ej: 'A1') para atacar.")
+    @Operation(summary = "Realizar un disparo", description = "El jugador propietario de la partida envía una coordenada (ej: 'A1') para atacar.")
     @PostMapping("/{gameId}/fire")
-    public ResponseEntity<Game> playerFire(@PathVariable String gameId, @Valid @RequestBody FireRequest request) {
+    public ResponseEntity<Game> playerFire(@PathVariable String gameId, @Valid @RequestBody FireRequest request, Authentication authentication) {
 
-        Game game = gameService.playerMove(gameId, request.getCoordinate());
+        Game game = gameService.playerMove(gameId, request.getCoordinate(), authentication.getName());
         return ResponseEntity.ok(game);
     }
 
 
-    @Operation(summary = "Turno de la CPU", description = "Solicita a la IA que realice su movimiento.")
+    @Operation(summary = "Turno de la CPU", description = "Solicita a la IA que realice su movimiento en una partida del jugador autenticado.")
     @PostMapping("/{gameId}/cpu-turn")
-    public ResponseEntity<Game> cpuTurn(@PathVariable String gameId) {
-        Game game = gameService.playCpuTurn(gameId);
+    public ResponseEntity<Game> cpuTurn(@PathVariable String gameId, Authentication authentication) {
+        Game game = gameService.playCpuTurn(gameId, authentication.getName());
         return ResponseEntity.ok(game);
     }
 

@@ -27,7 +27,7 @@ public class SecurityConfig {
                 .requestMatchers("/", "/index.html", "/game_old.css", "/game_old.js", "/favicon.ico", "/images/**", "/sounds/**", "/videos/**", "/js/**", "/css/**", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
 
 
-                .requestMatchers("/game/new", "/game/ranking", "/api/auth/**").permitAll()
+                .requestMatchers("/game/ranking", "/api/auth/**").permitAll()
 
 
                 .requestMatchers("/game/**").authenticated()
