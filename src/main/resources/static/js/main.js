@@ -66,24 +66,24 @@ async function createGame(authenticatedUsername) {
 
     
     const usernameToUse = authenticatedUsername || gameState.username;
+    const token = localStorage.getItem('jwt_token');
+
+    if (!token) {
+        uiManager.showLoginError("Authentication required. Please log in again.");
+        return;
+    }
 
     try {
-        
-        const data = await api.createGame(usernameToUse);
+        const game = await api.createGame(token);
 
-        const token = localStorage.getItem('jwt_token');
-
-        const gameId = data.game ? data.game.id : data.id;
-
-        gameState.saveSession(token, gameId, usernameToUse);
+        gameState.saveSession(token, game.id, usernameToUse);
 
         uiManager.showGamePanel();
 
-        const status = data.game ? data.game.status : data.status;
-        if (status === "SETUP") {
+        if (game.status === "SETUP") {
             setupManager.start(handleSetupComplete);
         } else {
-            refreshGameScreen(data.game || data);
+            refreshGameScreen(game);
         }
     } catch (error) {
         console.error(error);

@@ -1,8 +1,6 @@
 package cat.itacademy.battleship_api.controller;
 
 import cat.itacademy.battleship_api.dto.FireRequest;
-import cat.itacademy.battleship_api.dto.GameStartRequest;
-import cat.itacademy.battleship_api.dto.GameStartResponse;
 import cat.itacademy.battleship_api.model.Game;
 import cat.itacademy.battleship_api.security.JwtService;
 import cat.itacademy.battleship_api.service.GameService;
@@ -13,7 +11,11 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.test.web.servlet.MockMvc;
+
+import java.util.Collections;
 
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
@@ -22,8 +24,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(GameController.class)
-@AutoConfigureMockMvc(addFilters = false) 
+@AutoConfigureMockMvc(addFilters = false)
 class GameControllerTest {
+
+    private static final String USERNAME = "Player1";
+    private static final Authentication AUTH =
+            new UsernamePasswordAuthenticationToken(USERNAME, null, Collections.emptyList());
 
     @Autowired
     private MockMvc mockMvc;
@@ -37,39 +43,20 @@ class GameControllerTest {
     @Autowired
     private ObjectMapper objectMapper;
 
-
     @Test
-    void startGame_ShouldReturnGameAndToken_WhenUsernameIsValid() throws Exception {
-
-        String username = "Player1";
-        GameStartRequest request = new GameStartRequest(username);
-
+    void startGame_ShouldReturnCreatedGame_ForAuthenticatedUser() throws Exception {
         Game mockGame = new Game();
         mockGame.setId("game-abc-123");
-        mockGame.setPlayerId(1L); 
+        mockGame.setPlayerId(1L);
 
-        GameStartResponse mockResponse = new GameStartResponse(mockGame, "fake-jwt-token");
-
-        when(gameService.startNewGame(eq(username))).thenReturn(mockResponse);
+        when(gameService.startNewGame(eq(USERNAME))).thenReturn(mockGame);
 
         mockMvc.perform(post("/game/new")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.game.id").value("game-abc-123"))
-                .andExpect(jsonPath("$.token").value("fake-jwt-token"));
+                        .principal(AUTH))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value("game-abc-123"))
+                .andExpect(jsonPath("$.playerId").value(1));
     }
-
-    @Test
-    void startGame_ShouldReturnBadRequest_WhenUsernameIsMissing() throws Exception {
-        GameStartRequest request = new GameStartRequest();
-
-        mockMvc.perform(post("/game/new")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isBadRequest());
-    }
-
 
     @Test
     void fire_ShouldReturnUpdatedGame_WhenCoordinateIsValid() throws Exception {
@@ -80,9 +67,10 @@ class GameControllerTest {
         Game updatedGame = new Game();
         updatedGame.setId(gameId);
 
-        when(gameService.playerMove(eq(gameId), eq("A5"))).thenReturn(updatedGame);
+        when(gameService.playerMove(eq(gameId), eq("A5"), eq(USERNAME))).thenReturn(updatedGame);
 
         mockMvc.perform(post("/game/{gameId}/fire", gameId)
+                        .principal(AUTH)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
@@ -94,11 +82,11 @@ class GameControllerTest {
         FireRequest request = new FireRequest();
 
         mockMvc.perform(post("/game/game-abc-123/fire")
+                        .principal(AUTH)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isBadRequest());
     }
-
 
     @Test
     void cpuTurn_ShouldReturnUpdatedGame() throws Exception {
@@ -106,9 +94,10 @@ class GameControllerTest {
         Game gameAfterCpu = new Game();
         gameAfterCpu.setId(gameId);
 
-        when(gameService.playCpuTurn(eq(gameId))).thenReturn(gameAfterCpu);
+        when(gameService.playCpuTurn(eq(gameId), eq(USERNAME))).thenReturn(gameAfterCpu);
 
-        mockMvc.perform(post("/game/{gameId}/cpu-turn", gameId))
+        mockMvc.perform(post("/game/{gameId}/cpu-turn", gameId)
+                        .principal(AUTH))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(gameId));
     }

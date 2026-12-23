@@ -1,10 +1,11 @@
 package cat.itacademy.battleship_api.service;
 
-import cat.itacademy.battleship_api.dto.GameStartResponse;
 import cat.itacademy.battleship_api.dto.PlayerScoreDTO;
+import cat.itacademy.battleship_api.exception.GameAccessDeniedException;
 import cat.itacademy.battleship_api.exception.GameNotFoundException;
 import cat.itacademy.battleship_api.exception.InvalidGameActionException;
 import cat.itacademy.battleship_api.exception.InvalidMoveException;
+import cat.itacademy.battleship_api.exception.PlayerNotFoundException;
 import cat.itacademy.battleship_api.model.Board;
 import cat.itacademy.battleship_api.model.Game;
 import cat.itacademy.battleship_api.model.Player;
@@ -13,13 +14,12 @@ import cat.itacademy.battleship_api.model.enums.GameStatus;
 import cat.itacademy.battleship_api.model.enums.PlayerTurn;
 import cat.itacademy.battleship_api.repository.GameRepository;
 import cat.itacademy.battleship_api.repository.PlayerRepository;
-import cat.itacademy.battleship_api.security.JwtService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 @Service
@@ -28,28 +28,24 @@ public class GameService {
 
     private final GameRepository gameRepository;
     private final PlayerRepository playerRepository;
-    private final JwtService jwtService;
     private final BattleshipAiService aiService;
     private final BoardService boardService;
 
-    public GameStartResponse startNewGame(String username) {
-        if (username == null || username.isBlank()) {
-            throw new InvalidGameActionException("Username is required");
+    public Game startNewGame(String authenticatedUsername) {
+        if (authenticatedUsername == null || authenticatedUsername.isBlank()) {
+            throw new InvalidGameActionException("Authenticated username is required");
         }
 
-        Player player = playerRepository.findByUsername(username).orElseGet(() -> playerRepository.save(Player.builder().username(username).build()));
+        Player player = findPlayerOrThrow(authenticatedUsername);
 
         Game game = Game.builder().playerId(player.getId()).status(GameStatus.SETUP).turn(PlayerTurn.PLAYER).playerBoard(new Board()).cpuBoard(new Board()).build();
 
         boardService.placeShipsRandomly(game.getCpuBoard());
-        gameRepository.save(game);
-        String token = jwtService.generateToken(Map.of("gameId", game.getId()), username);
-
-        return GameStartResponse.builder().game(game).token(token).build();
+        return gameRepository.save(game);
     }
 
-    public Game startBattle(String gameId, List<Ship> playerShips) {
-        Game game = findGameOrThrow(gameId);
+    public Game startBattle(String gameId, List<Ship> playerShips, String authenticatedUsername) {
+        Game game = findOwnedGameOrThrow(gameId, authenticatedUsername);
 
         if (game.getStatus() != GameStatus.SETUP) {
             throw new InvalidGameActionException("Game is not in SETUP mode");
@@ -65,8 +61,8 @@ public class GameService {
         return gameRepository.save(game);
     }
 
-    public Game playerMove(String gameId, String coordinate) {
-        Game game = findGameOrThrow(gameId);
+    public Game playerMove(String gameId, String coordinate, String authenticatedUsername) {
+        Game game = findOwnedGameOrThrow(gameId, authenticatedUsername);
         validateTurn(game, PlayerTurn.PLAYER);
         boolean hit = boardService.processShot(game.getCpuBoard(), coordinate);
 
@@ -81,20 +77,21 @@ public class GameService {
         return gameRepository.save(game);
     }
 
-    public Game playCpuTurn(String gameId) {
-        return gameRepository.findById(gameId).filter(g -> g.getStatus() == GameStatus.PLAYING && g.getTurn() == PlayerTurn.CPU).map(game -> {
-            String target = aiService.calculateCpuTarget(game.getPlayerBoard());
-            boolean hit = boardService.processShot(game.getPlayerBoard(), target);
+    public Game playCpuTurn(String gameId, String authenticatedUsername) {
+        Game game = findOwnedGameOrThrow(gameId, authenticatedUsername);
+        validateTurn(game, PlayerTurn.CPU);
 
-            if (checkWinner(game)) {
-                return gameRepository.save(game);
-            }
+        String target = aiService.calculateCpuTarget(game.getPlayerBoard());
+        boolean hit = boardService.processShot(game.getPlayerBoard(), target);
 
-            if (!hit) {
-                game.setTurn(PlayerTurn.PLAYER);
-            }
+        if (checkWinner(game)) {
             return gameRepository.save(game);
-        }).orElseThrow(() -> new InvalidGameActionException("Cannot play CPU turn"));
+        }
+
+        if (!hit) {
+            game.setTurn(PlayerTurn.PLAYER);
+        }
+        return gameRepository.save(game);
     }
 
     private boolean checkWinner(Game game) {
@@ -121,8 +118,22 @@ public class GameService {
         }).filter(dto -> dto.getWins() > 0).sorted(Comparator.comparingLong(PlayerScoreDTO::getWins).reversed()).collect(Collectors.toList());
     }
 
+    private Player findPlayerOrThrow(String username) {
+        return playerRepository.findByUsername(username).orElseThrow(() -> new PlayerNotFoundException("Player not found: " + username));
+    }
+
     private Game findGameOrThrow(String gameId) {
         return gameRepository.findById(gameId).orElseThrow(() -> new GameNotFoundException("Game not found with ID: " + gameId));
+    }
+
+    private Game findOwnedGameOrThrow(String gameId, String authenticatedUsername) {
+        Player player = findPlayerOrThrow(authenticatedUsername);
+        Game game = findGameOrThrow(gameId);
+
+        if (!Objects.equals(game.getPlayerId(), player.getId())) {
+            throw new GameAccessDeniedException("You do not have permission to access this game");
+        }
+        return game;
     }
 
     private void validateTurn(Game game, PlayerTurn expectedTurn) {
