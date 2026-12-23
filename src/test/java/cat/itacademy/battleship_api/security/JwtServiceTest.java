@@ -18,7 +18,7 @@ class JwtServiceTest {
         jwtService = new JwtService();
 
         ReflectionTestUtils.setField(jwtService, "secretKey",
-                "404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970");
+                "dGVzdC1vbmx5LWp3dC1zZWNyZXQta2V5LWRvLW5vdC11c2UtaW4tcHJvZHVjdGlvbg==");
     }
 
 
