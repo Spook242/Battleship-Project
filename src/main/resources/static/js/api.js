@@ -1,5 +1,5 @@
-const API_URL = "http://localhost:8080/game";
-const AUTH_URL = "http://localhost:8080/api/auth";
+const API_URL = "/game";
+const AUTH_URL = "/api/auth";
 
 export const api = {
 
