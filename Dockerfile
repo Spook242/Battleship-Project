@@ -1,20 +1,21 @@
-
 FROM maven:3.9.6-eclipse-temurin-21 AS build
 
 WORKDIR /app
 
 COPY pom.xml .
-RUN mvn dependency:go-offline
+RUN mvn -B dependency:go-offline
 
 COPY src ./src
+RUN mvn -B clean package -DskipTests
 
-RUN mvn clean package -DskipTests
-
-FROM eclipse-temurin:21-jdk-alpine
+FROM eclipse-temurin:21-jre-alpine
 
 WORKDIR /app
 
-COPY --from=build /app/target/*.jar app.jar
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+COPY --chown=appuser:appgroup --from=build /app/target/*.jar app.jar
+
+USER appuser
 
 EXPOSE 8080
 
