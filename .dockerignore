@@ -1,0 +1,14 @@
+.git
+.github
+.gitignore
+.gitattributes
+.idea
+.vscode
+.env
+.env.*
+target
+presentacion
+*.md
+compose.yaml
+Dockerfile
+test-ws.html
