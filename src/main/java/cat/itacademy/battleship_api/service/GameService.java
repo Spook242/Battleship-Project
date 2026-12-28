@@ -51,11 +51,9 @@ public class GameService {
             throw new InvalidGameActionException("Game is not in SETUP mode");
         }
 
-        if (playerShips == null || playerShips.size() != 5 || playerShips.stream().anyMatch(s -> s.getCells().isEmpty())) {
-            throw new InvalidGameActionException("You must place exactly 5 valid ships!");
-        }
+        List<Ship> validatedShips = boardService.validateAndNormalizeFleet(playerShips);
 
-        game.getPlayerBoard().setShips(playerShips);
+        game.getPlayerBoard().setShips(validatedShips);
         game.setStatus(GameStatus.PLAYING);
 
         return gameRepository.save(game);

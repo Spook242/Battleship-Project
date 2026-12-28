@@ -1,7 +1,10 @@
 package cat.itacademy.battleship_api.controller;
 
 import cat.itacademy.battleship_api.dto.FireRequest;
+import cat.itacademy.battleship_api.model.Board;
 import cat.itacademy.battleship_api.model.Game;
+import cat.itacademy.battleship_api.model.Ship;
+import cat.itacademy.battleship_api.model.enums.GameStatus;
 import cat.itacademy.battleship_api.security.JwtService;
 import cat.itacademy.battleship_api.service.GameService;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -16,6 +19,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.Collections;
+import java.util.List;
 
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
@@ -59,13 +63,35 @@ class GameControllerTest {
     }
 
     @Test
-    void fire_ShouldReturnUpdatedGame_WhenCoordinateIsValid() throws Exception {
+    void fire_ShouldMaskUnsunkEnemyShipsAndExposeHits() throws Exception {
         String gameId = "game-abc-123";
         FireRequest request = new FireRequest();
         request.setCoordinate("A5");
 
-        Game updatedGame = new Game();
-        updatedGame.setId(gameId);
+        Ship floatingEnemyShip = Ship.builder()
+                .type("Destroyer")
+                .size(2)
+                .cells(List.of("A5", "A6"))
+                .hits(List.of("A5"))
+                .sunk(false)
+                .build();
+        Ship sunkEnemyShip = Ship.builder()
+                .type("Submarine")
+                .size(2)
+                .cells(List.of("B1", "B2"))
+                .hits(List.of("B1", "B2"))
+                .sunk(true)
+                .build();
+        Board cpuBoard = Board.builder()
+                .ships(List.of(floatingEnemyShip, sunkEnemyShip))
+                .shotsReceived(List.of("A5", "B1", "B2"))
+                .build();
+
+        Game updatedGame = Game.builder()
+                .id(gameId)
+                .status(GameStatus.PLAYING)
+                .cpuBoard(cpuBoard)
+                .build();
 
         when(gameService.playerMove(eq(gameId), eq("A5"), eq(USERNAME))).thenReturn(updatedGame);
 
@@ -74,7 +100,37 @@ class GameControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(gameId));
+                .andExpect(jsonPath("$.id").value(gameId))
+                .andExpect(jsonPath("$.cpuBoard.ships[0].cells").isEmpty())
+                .andExpect(jsonPath("$.cpuBoard.ships[0].hits").isEmpty())
+                .andExpect(jsonPath("$.cpuBoard.ships[1].cells[0]").value("B1"))
+                .andExpect(jsonPath("$.cpuBoard.ships[1].cells[1]").value("B2"))
+                .andExpect(jsonPath("$.cpuBoard.hits[0]").value("A5"));
+    }
+
+    @Test
+    void cpuTurn_ShouldRevealEnemyShips_WhenGameIsFinished() throws Exception {
+        String gameId = "game-abc-123";
+        Ship enemyShip = Ship.builder()
+                .type("Destroyer")
+                .size(2)
+                .cells(List.of("A5", "A6"))
+                .hits(List.of())
+                .sunk(false)
+                .build();
+        Game finishedGame = Game.builder()
+                .id(gameId)
+                .status(GameStatus.FINISHED)
+                .cpuBoard(Board.builder().ships(List.of(enemyShip)).build())
+                .build();
+
+        when(gameService.playCpuTurn(eq(gameId), eq(USERNAME))).thenReturn(finishedGame);
+
+        mockMvc.perform(post("/game/{gameId}/cpu-turn", gameId)
+                        .principal(AUTH))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cpuBoard.ships[0].cells[0]").value("A5"))
+                .andExpect(jsonPath("$.cpuBoard.ships[0].cells[1]").value("A6"));
     }
 
     @Test

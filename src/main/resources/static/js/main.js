@@ -111,16 +111,8 @@ async function fire(coordinate) {
         const game = await api.fire(gameState.gameId, coordinate, gameState.token);
         refreshGameScreen(game);
 
-        let isHit = false;
-        let isSunk = false;
-
-        for (let ship of game.cpuBoard.ships) {
-            if (ship.cells.includes(coordinate)) {
-                isHit = true;
-                if (ship.sunk) isSunk = true;
-                break;
-            }
-        }
+        const isHit = game.cpuBoard.hits.includes(coordinate);
+        const isSunk = game.cpuBoard.ships.some(ship => ship.sunk && ship.cells.includes(coordinate));
 
         uiManager.updateAlertPanel("player-alert-panel", coordinate, isHit, false);
 
