@@ -90,28 +90,18 @@ export const uiManager = {
                 const coord = rowChar + (c + 1);
                 cell.dataset.coord = coord;
 
-                let cellHasShip = false;
-                let isSunk = false;
+                const matchingShip = boardData.ships.find(ship => ship.cells.includes(coord));
+                const isSunk = Boolean(matchingShip && matchingShip.sunk);
 
-                for (let ship of boardData.ships) {
-                    if (ship.cells.includes(coord)) {
-                        cellHasShip = true;
-                        if (ship.sunk) isSunk = true;
-                        break;
-                    }
-                }
-
-                if (cellHasShip) {
-                    if (!isEnemy || isSunk) {
-                        cell.classList.add("ship");
-                        if (isSunk) cell.classList.add("sunk");
-                    }
+                if (matchingShip && (!isEnemy || isSunk)) {
+                    cell.classList.add("ship");
+                    if (isSunk) cell.classList.add("sunk");
                 }
 
                 if (boardData.shotsReceived.includes(coord)) {
-                    if (cellHasShip) {
-                        cell.classList.add("ship");
-                        cell.classList.add(isSunk ? "skull-cell" : "hit");
+                    const isHit = (boardData.hits && boardData.hits.includes(coord)) || Boolean(matchingShip);
+                    if (isHit) {
+                        cell.classList.add("ship", isSunk ? "skull-cell" : "hit");
                     } else {
                         cell.classList.add("water-shot");
                     }
