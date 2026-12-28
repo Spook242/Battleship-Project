@@ -1,5 +1,4 @@
 const effects = {
-    shot: new Audio('sounds/shot.mp3'),
     water: new Audio('sounds/water_drop.mp3'),
     boom: new Audio('sounds/explosion_2.mp3'),
     mayday: new Audio('sounds/mayday.wav'),
@@ -17,9 +16,7 @@ effects.water.volume = 1;
 export const audioManager = {
 
     playShot() {
-        effects.shot.currentTime = 0;
-        effects.shot.play().catch(e => console.error("Error audio shot:", e));
-
+        // Optional sound effect: add static/sounds/shot.mp3 to enable.
     },
     playSonar() {
         const sonar = document.getElementById("sonarAudio");

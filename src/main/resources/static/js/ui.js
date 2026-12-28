@@ -252,10 +252,14 @@ export const uiManager = {
             const medal = index === 0 ? "🥇" : index === 1 ? "🥈" : index === 2 ? "🥉" : `#${index + 1}`;
             const item = document.createElement("div");
             item.className = "ranking-item";
-            item.innerHTML = `
-                <span>${medal} ${player.username}</span>
-                <span class="wins-count">${player.wins} 🏆</span>
-            `;
+            const nameSpan = document.createElement("span");
+            nameSpan.textContent = `${medal} ${player.username}`;
+
+            const winsSpan = document.createElement("span");
+            winsSpan.className = "wins-count";
+            winsSpan.textContent = `${player.wins} 🏆`;
+
+            item.append(nameSpan, winsSpan);
             list.appendChild(item);
         });
     },
