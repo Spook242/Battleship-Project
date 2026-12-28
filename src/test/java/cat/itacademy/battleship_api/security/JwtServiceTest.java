@@ -1,5 +1,6 @@
 package cat.itacademy.battleship_api.security;
 
+import io.jsonwebtoken.ExpiredJwtException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -11,16 +12,18 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class JwtServiceTest {
 
+    private static final String TEST_SECRET =
+            "dGVzdC1vbmx5LWp3dC1zZWNyZXQta2V5LWRvLW5vdC11c2UtaW4tcHJvZHVjdGlvbg==";
+
     private JwtService jwtService;
 
     @BeforeEach
     void setUp() {
         jwtService = new JwtService();
-
-        ReflectionTestUtils.setField(jwtService, "secretKey",
-                "dGVzdC1vbmx5LWp3dC1zZWNyZXQta2V5LWRvLW5vdC11c2UtaW4tcHJvZHVjdGlvbg==");
+        ReflectionTestUtils.setField(jwtService, "secretKey", TEST_SECRET);
+        ReflectionTestUtils.setField(jwtService, "jwtExpiration", 86400000L);
+        jwtService.init();
     }
-
 
     @Test
     void generateToken_ShouldCreateValidToken_WithUsername() {
@@ -30,9 +33,7 @@ class JwtServiceTest {
 
         assertNotNull(token, "El token no debe ser nulo");
         assertFalse(token.isEmpty(), "El token no debe estar vacío");
-
-        String extractedUsername = jwtService.extractUsername(token);
-        assertEquals(username, extractedUsername, "El usuario extraído debe coincidir con el original");
+        assertEquals(username, jwtService.extractUsername(token));
     }
 
     @Test
@@ -45,10 +46,8 @@ class JwtServiceTest {
         String token = jwtService.generateToken(extraClaims, username);
 
         assertTrue(jwtService.isTokenValid(token, username));
-
         String gameId = jwtService.extractClaim(token, claims -> claims.get("gameId", String.class));
-
-        assertEquals("Partida-999", gameId, "El token debe contener el gameId correcto");
+        assertEquals("Partida-999", gameId);
     }
 
     @Test
@@ -61,10 +60,16 @@ class JwtServiceTest {
 
     @Test
     void isTokenValid_ShouldReturnFalse_WhenUserDoesNotMatch() {
-        String username = "Batman";
-        String token = jwtService.generateToken(username);
+        String token = jwtService.generateToken("Batman");
 
-        String fakeUser = "Joker";
-        assertFalse(jwtService.isTokenValid(token, fakeUser), "El token no debería valer para otro usuario");
+        assertFalse(jwtService.isTokenValid(token, "Joker"));
+    }
+
+    @Test
+    void extractUsername_ShouldThrowExpiredJwtException_WhenTokenIsExpired() {
+        ReflectionTestUtils.setField(jwtService, "jwtExpiration", -1000L);
+        String expiredToken = jwtService.generateToken("ExpiredUser");
+
+        assertThrows(ExpiredJwtException.class, () -> jwtService.extractUsername(expiredToken));
     }
 }

@@ -1,8 +1,9 @@
 package cat.itacademy.battleship_api.integration;
 
+import cat.itacademy.battleship_api.dto.AuthRequest;
 import cat.itacademy.battleship_api.dto.FireRequest;
-import cat.itacademy.battleship_api.dto.StartGameRequest;
 import cat.itacademy.battleship_api.model.Game;
+import cat.itacademy.battleship_api.model.Ship;
 import cat.itacademy.battleship_api.repository.GameRepository;
 import cat.itacademy.battleship_api.repository.PlayerRepository;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -14,9 +15,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -25,13 +27,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@TestPropertySource(properties = {
-        "spring.data.mongodb.host=localhost",
-        "spring.data.mongodb.port=27017",
-        "spring.data.mongodb.database=battleship_test_db",
-        "spring.datasource.url=jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1;MODE=MySQL",
-        "spring.jpa.hibernate.ddl-auto=create-drop"
-})
 class GameIntegrationTest {
 
     @Autowired
@@ -52,35 +47,71 @@ class GameIntegrationTest {
         playerRepository.deleteAll();
     }
 
-    @Test
-    @DisplayName("Integración: Crear Partida -> Obtener Token -> Disparar y Guardar en Mongo")
-    void fullGameFlow() throws Exception {
+    private String registerAndGetToken(String username, String password) throws Exception {
+        AuthRequest authRequest = new AuthRequest();
+        authRequest.setUsername(username);
+        authRequest.setPassword(password);
 
-        StartGameRequest startRequest = new StartGameRequest();
-        startRequest.setUsername("TestUserIntegration");
-
-        MvcResult result = mockMvc.perform(post("/game/new")
+        MvcResult result = mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(startRequest)))
+                        .content(objectMapper.writeValueAsString(authRequest)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.token").exists())
                 .andReturn();
 
-        String jsonResponse = result.getResponse().getContentAsString();
-        JsonNode jsonNode = objectMapper.readTree(jsonResponse);
-        String token = jsonNode.get("token").asText();
-        String gameId = jsonNode.get("game").get("id").asText();
+        JsonNode jsonNode = objectMapper.readTree(result.getResponse().getContentAsString());
+        return jsonNode.get("token").asText();
+    }
 
-        FireRequest fireRequest = new FireRequest();
-        fireRequest.setCoordinate("A1");
+    private List<Ship> validFleet() {
+        return List.of(
+                Ship.builder().type("Carrier").size(5).cells(List.of("A1", "A2", "A3", "A4", "A5")).build(),
+                Ship.builder().type("Battleship").size(4).cells(List.of("C1", "D1", "E1", "F1")).build(),
+                Ship.builder().type("Cruiser").size(3).cells(List.of("H2", "H3", "H4")).build(),
+                Ship.builder().type("Submarine").size(3).cells(List.of("E6", "F6", "G6")).build(),
+                Ship.builder().type("Destroyer").size(2).cells(List.of("J9", "J10")).build()
+        );
+    }
 
+    @Test
+    @DisplayName("Integración: Registrar -> Crear Partida -> Colocar Flota -> Disparar -> Bloquear IDOR")
+    void fullGameFlow() throws Exception {
+        String ownerToken = registerAndGetToken("CapitanTest", "Secret123!");
+
+        MvcResult createResult = mockMvc.perform(post("/game/new")
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").exists())
+                .andExpect(jsonPath("$.status").value("SETUP"))
+                .andExpect(jsonPath("$.cpuBoard.ships[0].cells").isEmpty())
+                .andReturn();
+
+        String gameId = objectMapper.readTree(createResult.getResponse().getContentAsString())
+                .get("id").asText();
+
+        mockMvc.perform(post("/game/" + gameId + "/start-battle")
+                        .header("Authorization", "Bearer " + ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(validFleet())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PLAYING"));
+
+        FireRequest fireRequest = new FireRequest("A1");
         mockMvc.perform(post("/game/" + gameId + "/fire")
-                        .header("Authorization", "Bearer " + token)
+                        .header("Authorization", "Bearer " + ownerToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(fireRequest)))
                 .andExpect(status().isOk());
 
         Game gameSaved = gameRepository.findById(gameId).orElseThrow();
         assertTrue(gameSaved.getCpuBoard().getShotsReceived().contains("A1"));
+
+        String intruderToken = registerAndGetToken("Intruder", "OtherPass123!");
+        mockMvc.perform(post("/game/" + gameId + "/fire")
+                        .header("Authorization", "Bearer " + intruderToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new FireRequest("B2"))))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403));
     }
 }
