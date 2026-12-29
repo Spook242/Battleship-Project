@@ -2,7 +2,8 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <title>Battleship - Battleship</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Battleship</title>
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -18,35 +19,36 @@
     <div id="login-panel">
         <h1>CAPTAIN'S LOG</h1>
 
-        <input type="text" id="username" placeholder="Enter your Nickname">
-        <input type="password" id="password" placeholder="Enter your Password"
-               style="margin-top: 10px; width: 80%; padding: 10px; font-size: 1rem; border-radius: 5px; border: none;">
+        <form id="login-form">
+            <input type="text" id="username" placeholder="Enter your Nickname" autocomplete="username">
+            <input type="password" id="password" placeholder="Enter your Password" autocomplete="current-password">
 
-        <div id="login-error" class="error-msg"></div>
+            <div id="login-error" class="error-msg"></div>
 
-        <div style="display: flex; gap: 10px; justify-content: center; margin-top: 15px;">
-            <button onclick="loginUser()" style="background-color: #e67e22; color: white; flex: 1;">LOGIN</button>
-            <button onclick="registerUser()" style="background-color: #2ecc71; color: white; flex: 1;">REGISTER</button>
-        </div>
+            <div class="login-actions">
+                <button type="submit" id="btn-login" class="btn-login">LOGIN</button>
+                <button type="button" id="btn-register" class="btn-register">REGISTER</button>
+            </div>
+        </form>
 
-        <button onclick="showRanking()" style="background-color: #3498db; color: white; margin-top: 10px; width: 100%;">
+        <button type="button" id="btn-ranking" class="btn-ranking">
             🏆 HALL OF FAME
         </button>
     </div>
 
-    <div id="ranking-modal" class="modal-overlay" style="display: none;">
+    <div id="ranking-modal" class="modal-overlay">
         <div class="modal-content-ranking">
             <h2>🏆 TOP CAPTAINS 🏆</h2>
             <div id="ranking-list" class="ranking-list">
-                <p>Cargando datos...</p>
+                <p>Loading data...</p>
             </div>
-            <button class="btn-exit" onclick="closeRanking()">CLOSE</button>
+            <button type="button" id="btn-close-ranking" class="btn-exit">CLOSE</button>
         </div>
     </div>
 
-    <div id="game-panel" style="display:none;">
+    <div id="game-panel">
         <div class="status-bar">
-            <span id="turn-indicator">Shift: PREPARING...</span>
+            <span id="turn-indicator">Turn: PREPARING...</span>
             <span id="game-status">Status: IN PROGRESS</span>
         </div>
 
@@ -89,18 +91,18 @@
 </div>
 
 
-<div id="game-over-modal" class="modal-overlay" style="display: none;">
+<div id="game-over-modal" class="modal-overlay">
     <div class="modal-content-image game-over-layout">
-        <img src="/images/new_game_button.jpg"
+        <img id="btn-new-game"
+             src="/images/new_game_button.jpg"
              class="img-btn-new"
-             onclick="restartGame()"
              alt="NEW GAME">
 
         <video id="result-video" muted playsinline loop></video>
 
-        <img src="/images/exit_button.jpg"
+        <img id="btn-exit-game"
+             src="/images/exit_button.jpg"
              class="img-btn-exit"
-             onclick="exitToMenu()"
              alt="EXIT GAME">
 
         <audio id="winAudio">
