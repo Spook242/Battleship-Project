@@ -49,11 +49,13 @@ export const uiManager = {
         document.getElementById("game-over-modal").style.display = "none";
         document.getElementById("game-panel").style.display = "none";
 
-        document.getElementById("login-panel").style.display = "inline-block";
+        document.getElementById("login-panel").style.display = "inline-flex";
         document.getElementById("full-screen-bg").style.display = "block";
         document.getElementById("game-title").style.display = "block";
 
         document.getElementById("username").value = "";
+        document.getElementById("password").value = "";
+        this.hideLoginError();
     },
 
     updateStatusText(statusMessage, turnMessage) {
@@ -165,11 +167,12 @@ export const uiManager = {
 
     showShotMessage(text, type) {
         const msgDiv = document.getElementById("shot-message");
-        if(!msgDiv) return;
+        if (!msgDiv) return;
         msgDiv.innerText = text;
         msgDiv.className = "shot-message msg-" + type;
         msgDiv.style.display = "block";
-        setTimeout(() => { msgDiv.style.display = "none"; }, 2500);
+        if (this.shotMessageTimeout) clearTimeout(this.shotMessageTimeout);
+        this.shotMessageTimeout = setTimeout(() => { msgDiv.style.display = "none"; }, 2500);
     },
 
     updateAlertPanel(panelId, coordinate, isHit, isEnemyTarget) {

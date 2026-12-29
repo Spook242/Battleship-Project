@@ -1,7 +1,9 @@
 export const gameState = {
-    
+
     gameId: null,
     isFinished: false,
+    isRequestInFlight: false,
+    currentTurn: null,
     username: "",
     token: null,
 
@@ -20,22 +22,25 @@ export const gameState = {
         localStorage.setItem("jwt_token", token);
     },
 
-     reset() {
-              this.gameId = null;
-              this.isFinished = false;
-              this.token = null;
+    reset() {
+        this.gameId = null;
+        this.isFinished = false;
+        this.isRequestInFlight = false;
+        this.currentTurn = null;
+        this.token = null;
 
-              this.setup.isActive = false;
-              this.setup.isHorizontal = true;
-              this.setup.currentIndex = 0;
-              this.setup.myPlacedShips = [];
-              this.setup.shipsToPlace = [5, 4, 3, 3, 2];
-          },
+        this.setup.isActive = false;
+        this.setup.isHorizontal = true;
+        this.setup.currentIndex = 0;
+        this.setup.myPlacedShips = [];
+        this.setup.shipsToPlace = [5, 4, 3, 3, 2];
+    },
 
-          fullReset() {
-              this.reset();
-              this.username = ""; 
-          },
+    fullReset() {
+        this.reset();
+        this.username = "";
+        localStorage.removeItem("jwt_token");
+    },
 
     getCurrentShipSize() {
         return this.setup.shipsToPlace[this.setup.currentIndex];

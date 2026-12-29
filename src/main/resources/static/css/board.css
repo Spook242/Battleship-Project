@@ -35,8 +35,8 @@
 
 .cell:hover { filter: brightness(1.2); }
 
-.cell:not(.shot):not(.ship):hover,
-.enemy-board .cell:not(.shot):hover {
+.cell:not(.hit):not(.water-shot):not(.skull-cell):not(.ship):hover,
+.enemy-board .cell:not(.hit):not(.water-shot):not(.skull-cell):hover {
     background-color: var(--cell-hover);
     border: 2px solid var(--cell-hover-border);
     cursor: crosshair;

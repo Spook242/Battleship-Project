@@ -4,8 +4,10 @@ import { audioManager } from './audio.js';
 
 export const setupManager = {
     onSetupCompleteCallback: null,
+    boundRotateHandler: null,
 
     start(onComplete) {
+        this.cancel();
         this.onSetupCompleteCallback = onComplete;
 
         gameState.setup.isActive = true;
@@ -39,8 +41,18 @@ export const setupManager = {
             cell.oncontextmenu = (e) => { e.preventDefault(); this.rotateShip(); };
         });
 
-        this.handleRotateKey = this.handleRotateKey.bind(this);
-        document.addEventListener('keydown', this.handleRotateKey);
+        if (!this.boundRotateHandler) {
+            this.boundRotateHandler = (e) => this.handleRotateKey(e);
+        }
+        document.addEventListener('keydown', this.boundRotateHandler);
+    },
+
+    cancel() {
+        gameState.setup.isActive = false;
+        this.onSetupCompleteCallback = null;
+        if (this.boundRotateHandler) {
+            document.removeEventListener('keydown', this.boundRotateHandler);
+        }
     },
 
     handleRotateKey(e) {
@@ -157,15 +169,13 @@ export const setupManager = {
     },
 
     finishSetup() {
-        gameState.setup.isActive = false;
-
-        document.removeEventListener('keydown', this.handleRotateKey);
+        const callback = this.onSetupCompleteCallback;
+        this.cancel();
 
         uiManager.updateStatusText("DEPLOYING FLEET...", "PLEASE WAIT");
 
-        
-        if (this.onSetupCompleteCallback) {
-            this.onSetupCompleteCallback(gameState.setup.myPlacedShips);
+        if (callback) {
+            callback(gameState.setup.myPlacedShips);
         }
     }
 };

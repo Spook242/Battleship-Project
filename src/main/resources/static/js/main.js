@@ -4,6 +4,14 @@ import { gameState } from './state.js';
 import { uiManager } from './ui.js';
 import { setupManager } from './setup.js';
 
+let cpuTimer = null;
+
+function clearPendingTimers() {
+    if (cpuTimer !== null) {
+        clearTimeout(cpuTimer);
+        cpuTimer = null;
+    }
+}
 
 async function loginUser() {
     const usernameInput = document.getElementById("username").value.trim();
@@ -18,17 +26,14 @@ async function loginUser() {
 
     try {
         const authResponse = await api.login(usernameInput, passwordInput);
-
         localStorage.setItem('jwt_token', authResponse.token);
 
         uiManager.showRadarAlert("LOGIN SUCCESSFUL", "Welcome back, Captain! Accessing command center...", 5000);
-        setTimeout(() => {
-            audioManager.playSonar();
-               }, 0);
+        audioManager.playSonar();
 
-        createGame(usernameInput);
+        await createGame(usernameInput);
     } catch (error) {
-        uiManager.showLoginError("⚠️ "+ error.message + " ⚠️");
+        uiManager.showLoginError("⚠️ " + error.message + " ⚠️");
     }
 }
 
@@ -45,26 +50,24 @@ async function registerUser() {
 
     try {
         const authResponse = await api.register(usernameInput, passwordInput);
-
         localStorage.setItem('jwt_token', authResponse.token);
-       uiManager.showRadarAlert("NEW CAPTAIN REGISTERED", "Welcome aboard! Entering command center...", 5000);
-       setTimeout(() => {
-                   audioManager.playSonar();
-               }, 0);
 
-        createGame(usernameInput);
+        uiManager.showRadarAlert("NEW CAPTAIN REGISTERED", "Welcome aboard! Entering command center...", 5000);
+        audioManager.playSonar();
+
+        await createGame(usernameInput);
     } catch (error) {
         uiManager.showLoginError("⚠️ " + error.message + " ⚠️");
     }
 }
 
 async function createGame(authenticatedUsername) {
-    console.log("🟢 Iniciando partida...");
+    clearPendingTimers();
+    setupManager.cancel();
     uiManager.stopConfetti();
     audioManager.stopAllMusic();
     audioManager.playIntro();
 
-    
     const usernameToUse = authenticatedUsername || gameState.username;
     const token = localStorage.getItem('jwt_token');
 
@@ -77,6 +80,7 @@ async function createGame(authenticatedUsername) {
         const game = await api.createGame(token);
 
         gameState.saveSession(token, game.id, usernameToUse);
+        gameState.currentTurn = game.turn;
 
         uiManager.showGamePanel();
 
@@ -84,6 +88,7 @@ async function createGame(authenticatedUsername) {
             setupManager.start(handleSetupComplete);
         } else {
             refreshGameScreen(game);
+            checkGameStatus(game);
         }
     } catch (error) {
         console.error(error);
@@ -92,23 +97,32 @@ async function createGame(authenticatedUsername) {
 }
 
 async function handleSetupComplete(placedShips) {
+    gameState.isRequestInFlight = true;
     try {
-        const data = await api.startBattle(gameState.gameId, placedShips, gameState.token);
+        const game = await api.startBattle(gameState.gameId, placedShips, gameState.token);
+        gameState.currentTurn = game.turn;
 
         document.getElementById("cpu-board").style.opacity = "1";
-        refreshGameScreen(data);
+        refreshGameScreen(game);
+        checkGameStatus(game);
     } catch (error) {
         console.error("Error al iniciar la batalla:", error);
+    } finally {
+        gameState.isRequestInFlight = false;
     }
 }
 
 async function fire(coordinate) {
-    if (gameState.isFinished) return;
+    if (gameState.isFinished || gameState.isRequestInFlight || gameState.currentTurn !== "PLAYER") {
+        return;
+    }
 
-    audioManager.playShot();
+    gameState.isRequestInFlight = true;
 
     try {
         const game = await api.fire(gameState.gameId, coordinate, gameState.token);
+        audioManager.playShot();
+        gameState.currentTurn = game.turn;
         refreshGameScreen(game);
 
         const isHit = game.cpuBoard.hits.includes(coordinate);
@@ -129,17 +143,24 @@ async function fire(coordinate) {
         }
 
         checkGameStatus(game);
-
     } catch (error) {
         console.error("Error disparando:", error);
+    } finally {
+        gameState.isRequestInFlight = false;
     }
 }
 
 async function playCpuTurn() {
-    if (gameState.isFinished) return;
+    cpuTimer = null;
+    if (gameState.isFinished || gameState.isRequestInFlight) {
+        return;
+    }
+
+    gameState.isRequestInFlight = true;
 
     try {
         const game = await api.playCpuTurn(gameState.gameId, gameState.token);
+        gameState.currentTurn = game.turn;
         refreshGameScreen(game);
 
         const shots = game.playerBoard.shotsReceived;
@@ -147,15 +168,8 @@ async function playCpuTurn() {
 
         if (shots.length > 0) {
             const lastShot = shots[shots.length - 1];
-            let isHit = false;
-
-            for (let ship of game.playerBoard.ships) {
-                if (ship.cells.includes(lastShot)) {
-                    isHit = true;
-                    if (ship.sunk) sunkInThisTurn = true;
-                    break;
-                }
-            }
+            const isHit = game.playerBoard.ships.some(ship => ship.cells.includes(lastShot));
+            sunkInThisTurn = game.playerBoard.ships.some(ship => ship.sunk && ship.cells.includes(lastShot));
 
             uiManager.updateAlertPanel("cpu-alert-panel", lastShot, isHit, true);
 
@@ -173,15 +187,16 @@ async function playCpuTurn() {
         }
 
         if (game.status === "FINISHED") {
-            setTimeout(() => checkGameStatus(game), 250);
+            cpuTimer = setTimeout(() => { cpuTimer = null; checkGameStatus(game); }, 250);
         } else if (sunkInThisTurn) {
-            setTimeout(() => checkGameStatus(game), 1750);
+            cpuTimer = setTimeout(() => { cpuTimer = null; checkGameStatus(game); }, 1750);
         } else {
             checkGameStatus(game);
         }
-
     } catch (error) {
         console.error("Error CPU:", error);
+    } finally {
+        gameState.isRequestInFlight = false;
     }
 }
 
@@ -195,7 +210,9 @@ function refreshGameScreen(game) {
 
 function checkGameStatus(game) {
     if (game.status === "FINISHED") {
+        clearPendingTimers();
         gameState.isFinished = true;
+        gameState.currentTurn = null;
         uiManager.updateStatusText("GAME OVER", "");
         audioManager.stopIntro();
 
@@ -210,7 +227,8 @@ function checkGameStatus(game) {
         uiManager.updateStatusText("WAITING FOR COORDINATES...", "PLAYER TURN... 🟢");
     } else {
         uiManager.updateStatusText("CALCULATING COORDINATES...", "CPU TURN... 🔴");
-        setTimeout(playCpuTurn, 1250);
+        clearPendingTimers();
+        cpuTimer = setTimeout(playCpuTurn, 1250);
     }
 }
 
@@ -225,6 +243,8 @@ async function showRanking() {
 }
 
 function restartGame() {
+    clearPendingTimers();
+    setupManager.cancel();
     gameState.reset();
 
     audioManager.stopAllMusic();
@@ -235,6 +255,8 @@ function restartGame() {
 }
 
 function exitToMenu() {
+    clearPendingTimers();
+    setupManager.cancel();
     gameState.fullReset();
 
     audioManager.stopAllMusic();
@@ -242,18 +264,20 @@ function exitToMenu() {
     uiManager.stopVideo();
 
     uiManager.returnToMenu();
-
     audioManager.playIntro();
 }
 
-window.createGame = createGame;
-window.restartGame = restartGame;
-window.exitToMenu = exitToMenu;
-window.showRanking = showRanking;
-window.closeRanking = () => uiManager.closeRanking();
-window.loginUser = loginUser;
-window.registerUser = registerUser;
 document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById("login-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        loginUser();
+    });
+    document.getElementById("btn-register").addEventListener("click", registerUser);
+    document.getElementById("btn-ranking").addEventListener("click", showRanking);
+    document.getElementById("btn-close-ranking").addEventListener("click", () => uiManager.closeRanking());
+    document.getElementById("btn-new-game").addEventListener("click", restartGame);
+    document.getElementById("btn-exit-game").addEventListener("click", exitToMenu);
+
     audioManager.playIntro();
 
     document.addEventListener('click', () => {
