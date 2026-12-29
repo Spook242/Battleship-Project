@@ -19,7 +19,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/game")
-@CrossOrigin(origins = "*")
 @RequiredArgsConstructor
 @Tag(name = "Game Controller", description = "Controlador principal para la lógica del juego Battleship")
 public class GameController {

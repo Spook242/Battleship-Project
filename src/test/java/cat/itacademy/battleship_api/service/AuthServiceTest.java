@@ -2,6 +2,8 @@ package cat.itacademy.battleship_api.service;
 
 import cat.itacademy.battleship_api.dto.AuthRequest;
 import cat.itacademy.battleship_api.dto.AuthResponse;
+import cat.itacademy.battleship_api.exception.InvalidCredentialsException;
+import cat.itacademy.battleship_api.exception.UsernameAlreadyExistsException;
 import cat.itacademy.battleship_api.model.Player;
 import cat.itacademy.battleship_api.repository.PlayerRepository;
 import cat.itacademy.battleship_api.security.JwtService;
@@ -53,11 +55,11 @@ class AuthServiceTest {
     }
 
     @Test
-    void register_ShouldThrow_WhenUsernameAlreadyExists() {
+    void register_ShouldThrowConflict_WhenUsernameAlreadyExists() {
         when(playerRepository.findByUsername("Captain"))
                 .thenReturn(Optional.of(Player.builder().username("Captain").password("hash").build()));
 
-        assertThrows(RuntimeException.class, () -> authService.register(request("Captain", "pass")));
+        assertThrows(UsernameAlreadyExistsException.class, () -> authService.register(request("Captain", "plainPass")));
         verify(playerRepository, never()).save(any());
     }
 
@@ -75,19 +77,18 @@ class AuthServiceTest {
     }
 
     @Test
-    void login_ShouldThrow_WhenUserNotFound() {
+    void login_ShouldThrowGenericInvalidCredentials_WhenUserNotFoundOrWrongPassword() {
         when(playerRepository.findByUsername("Unknown")).thenReturn(Optional.empty());
+        InvalidCredentialsException missingUser = assertThrows(InvalidCredentialsException.class,
+                () -> authService.login(request("Unknown", "plainPass")));
 
-        assertThrows(RuntimeException.class, () -> authService.login(request("Unknown", "pass")));
-    }
-
-    @Test
-    void login_ShouldThrow_WhenPasswordDoesNotMatch() {
         Player player = Player.builder().username("Captain").password("hashedPass").build();
         when(playerRepository.findByUsername("Captain")).thenReturn(Optional.of(player));
-        when(passwordEncoder.matches("wrong", "hashedPass")).thenReturn(false);
+        when(passwordEncoder.matches("wrongPass", "hashedPass")).thenReturn(false);
+        InvalidCredentialsException wrongPass = assertThrows(InvalidCredentialsException.class,
+                () -> authService.login(request("Captain", "wrongPass")));
 
-        assertThrows(RuntimeException.class, () -> authService.login(request("Captain", "wrong")));
+        assertEquals(missingUser.getMessage(), wrongPass.getMessage());
         verify(jwtService, never()).generateToken(any());
     }
 }

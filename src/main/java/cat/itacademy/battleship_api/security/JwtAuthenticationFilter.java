@@ -39,18 +39,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
 
-        try {
-            String username = jwtService.extractUsername(token);
-
-            if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-                if (jwtService.isTokenValid(token, username)) {
+        if (SecurityContextHolder.getContext().getAuthentication() == null) {
+            try {
+                jwtService.extractValidUsername(token).ifPresent(username -> {
                     authenticateUser(request, username);
                     log.debug("Usuario autenticado: {}", username);
-                }
+                });
+            } catch (Exception exception) {
+                log.warn("No se pudo autenticar el token: {}", exception.getMessage());
             }
-        } catch (Exception exception) {
-
-            log.warn("No se pudo autenticar el token: {}", exception.getMessage());
         }
 
         filterChain.doFilter(request, response);

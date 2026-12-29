@@ -2,6 +2,8 @@ package cat.itacademy.battleship_api.controller;
 
 import cat.itacademy.battleship_api.dto.AuthRequest;
 import cat.itacademy.battleship_api.dto.AuthResponse;
+import cat.itacademy.battleship_api.exception.InvalidCredentialsException;
+import cat.itacademy.battleship_api.exception.UsernameAlreadyExistsException;
 import cat.itacademy.battleship_api.security.JwtService;
 import cat.itacademy.battleship_api.service.AuthService;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -43,28 +45,37 @@ class AuthControllerTest {
     }
 
     @Test
-    void register_ShouldReturnOkWithToken() throws Exception {
+    void register_ShouldReturnCreatedWithToken() throws Exception {
         when(authService.register(any(AuthRequest.class)))
                 .thenReturn(new AuthResponse("jwt-token", "User successfully registered"));
 
         mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request("Captain", "Secret123"))))
-                .andExpect(status().isOk())
+                .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.token").value("jwt-token"));
     }
 
     @Test
-    void register_ShouldReturnBadRequest_WhenServiceThrows() throws Exception {
+    void register_ShouldReturnConflict_WhenUsernameAlreadyExists() throws Exception {
         when(authService.register(any(AuthRequest.class)))
-                .thenThrow(new RuntimeException("The username is already in use"));
+                .thenThrow(new UsernameAlreadyExistsException("Username is already in use"));
 
         mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request("Captain", "Secret123"))))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.message").value("Username is already in use"));
+    }
+
+    @Test
+    void register_ShouldReturnBadRequest_WhenPasswordTooShort() throws Exception {
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request("Captain", "123"))))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.token").doesNotExist())
-                .andExpect(jsonPath("$.message").value("The username is already in use"));
+                .andExpect(jsonPath("$.status").value(400));
     }
 
     @Test
@@ -82,12 +93,13 @@ class AuthControllerTest {
     @Test
     void login_ShouldReturnUnauthorized_WhenCredentialsAreInvalid() throws Exception {
         when(authService.login(any(AuthRequest.class)))
-                .thenThrow(new RuntimeException("Incorrect credentials"));
+                .thenThrow(new InvalidCredentialsException("Invalid username or password"));
 
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request("Captain", "Wrong"))))
+                        .content(objectMapper.writeValueAsString(request("Captain", "WrongPass"))))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.message").value("Incorrect credentials"));
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.message").value("Invalid username or password"));
     }
 }

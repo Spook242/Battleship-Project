@@ -12,6 +12,8 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.context.SecurityContextHolder;
 
+import java.util.Optional;
+
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -48,13 +50,14 @@ class JwtAuthenticationFilterTest {
         MockHttpServletResponse response = new MockHttpServletResponse();
         MockFilterChain chain = new MockFilterChain();
 
-        when(jwtService.extractUsername("valid-token")).thenReturn("Captain");
-        when(jwtService.isTokenValid("valid-token", "Captain")).thenReturn(true);
+        when(jwtService.extractValidUsername("valid-token")).thenReturn(Optional.of("Captain"));
 
         filter.doFilterInternal(request, response, chain);
 
         assertNotNull(SecurityContextHolder.getContext().getAuthentication());
         assertEquals("Captain", SecurityContextHolder.getContext().getAuthentication().getName());
+        verify(jwtService, times(1)).extractValidUsername("valid-token");
+        verifyNoMoreInteractions(jwtService);
     }
 
     @Test
@@ -64,7 +67,7 @@ class JwtAuthenticationFilterTest {
         MockHttpServletResponse response = new MockHttpServletResponse();
         MockFilterChain chain = new MockFilterChain();
 
-        when(jwtService.extractUsername("broken-token")).thenThrow(new RuntimeException("Bad JWT"));
+        when(jwtService.extractValidUsername("broken-token")).thenThrow(new RuntimeException("Bad JWT"));
 
         filter.doFilterInternal(request, response, chain);
 

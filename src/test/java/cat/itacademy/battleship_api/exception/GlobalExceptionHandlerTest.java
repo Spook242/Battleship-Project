@@ -105,4 +105,24 @@ class GlobalExceptionHandlerTest {
         assertEquals("Internal Server Error", res.getBody().message());
         assertFalse(res.getBody().message().contains("secret_users"));
     }
+
+    @Test
+    void handleInvalidCredentials_ShouldReturn401() {
+        ResponseEntity<ErrorResponse> res = handler.handleInvalidCredentials(
+                new InvalidCredentialsException("Invalid username or password"));
+
+        assertEquals(HttpStatus.UNAUTHORIZED, res.getStatusCode());
+        assertNotNull(res.getBody());
+        assertEquals(401, res.getBody().status());
+    }
+
+    @Test
+    void handleUsernameConflict_ShouldReturn409() {
+        ResponseEntity<ErrorResponse> res = handler.handleUsernameConflict(
+                new UsernameAlreadyExistsException("Username is already in use"));
+
+        assertEquals(HttpStatus.CONFLICT, res.getStatusCode());
+        assertNotNull(res.getBody());
+        assertEquals(409, res.getBody().status());
+    }
 }
