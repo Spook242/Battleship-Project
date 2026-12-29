@@ -1,9 +1,9 @@
 const effects = {
-    water: new Audio('sounds/water_drop.mp3'),
-    boom: new Audio('sounds/explosion_2.mp3'),
-    mayday: new Audio('sounds/mayday.wav'),
-    hammer: new Audio('sounds/hammer.mp3'),
-    error: new Audio('sounds/error.wav')
+    water: new Audio('/sounds/water_drop.mp3'),
+    boom: new Audio('/sounds/explosion_2.mp3'),
+    mayday: new Audio('/sounds/mayday.wav'),
+    hammer: new Audio('/sounds/hammer.mp3'),
+    error: new Audio('/sounds/error.wav')
 };
 
 effects.boom.volume = 0.3;

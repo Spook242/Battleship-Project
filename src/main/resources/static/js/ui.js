@@ -147,7 +147,7 @@ export const uiManager = {
 
         if (cell) {
             const explosionImg = document.createElement("img");
-            explosionImg.src = "images/explosion.png";
+            explosionImg.src = "/images/explosion.png";
             explosionImg.style.position = "absolute";
             explosionImg.style.top = "0";
             explosionImg.style.left = "0";
@@ -182,7 +182,7 @@ export const uiManager = {
         if (isHit) {
             panel.innerHTML = `
                 <div class="hit-text">${coordinate}</div>
-                <img src="images/explosion.png" class="hit-icon" alt="BOOM">
+                <img src="/images/explosion.png" class="hit-icon" alt="BOOM">
             `;
         } else {
             const textClass = isEnemyTarget ? "miss-text" : "cpu-miss-text";
@@ -190,7 +190,7 @@ export const uiManager = {
 
             panel.innerHTML = `
                 <div class="${textClass}">${coordinate}</div>
-                <img src="images/agua_cartoon.png" class="${iconClass}" alt="Water Drop">
+                <img src="/images/agua_cartoon.png" class="${iconClass}" alt="Water Drop">
             `;
         }
     },
@@ -210,11 +210,11 @@ export const uiManager = {
         resultVideo.loop = true;
 
         if (winner === "PLAYER") {
-            resultVideo.src = "videos/you_win.mp4";
+            resultVideo.src = "/videos/you_win.mp4";
             resultVideo.style.border = "4px solid #f1c40f";
             this.launchConfetti();
         } else {
-            resultVideo.src = "videos/Video_You_Lose.mp4";
+            resultVideo.src = "/videos/Video_You_Lose.mp4";
             resultVideo.style.border = "4px solid #8B0000";
         }
 
