@@ -17,10 +17,8 @@ import cat.itacademy.battleship_api.repository.PlayerRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -93,27 +91,43 @@ public class GameService {
     }
 
     private boolean checkWinner(Game game) {
-        boolean cpuDefeated = game.getCpuBoard().getShips().stream().allMatch(Ship::isSunk);
-        if (cpuDefeated) {
-            game.setWinner("PLAYER");
+        if (game.getCpuBoard().areAllShipsSunk()) {
+            game.setWinner(PlayerTurn.PLAYER);
             game.setStatus(GameStatus.FINISHED);
+            updatePlayerStats(game.getPlayerId(), true);
             return true;
         }
 
-        boolean playerDefeated = game.getPlayerBoard().getShips().stream().allMatch(Ship::isSunk);
-        if (playerDefeated) {
-            game.setWinner("CPU");
+        if (game.getPlayerBoard().areAllShipsSunk()) {
+            game.setWinner(PlayerTurn.CPU);
             game.setStatus(GameStatus.FINISHED);
+            updatePlayerStats(game.getPlayerId(), false);
             return true;
         }
         return false;
     }
 
+    private void updatePlayerStats(Long playerId, boolean won) {
+        if (playerId == null) {
+            return;
+        }
+        playerRepository.findById(playerId).ifPresent(player -> {
+            if (won) {
+                player.recordWin();
+            } else {
+                player.recordLoss();
+            }
+            playerRepository.save(player);
+        });
+    }
+
     public List<PlayerScoreDTO> getRanking() {
-        return playerRepository.findAll().stream().map(player -> {
-            long wins = gameRepository.countByPlayerIdAndWinner(player.getId(), "PLAYER");
-            return PlayerScoreDTO.builder().username(player.getUsername()).wins(wins).build();
-        }).filter(dto -> dto.getWins() > 0).sorted(Comparator.comparingLong(PlayerScoreDTO::getWins).reversed()).collect(Collectors.toList());
+        return playerRepository.findTop10ByGamesWonGreaterThanOrderByGamesWonDesc(0).stream()
+                .map(player -> PlayerScoreDTO.builder()
+                        .username(player.getUsername())
+                        .wins(player.getGamesWon())
+                        .build())
+                .toList();
     }
 
     private Player findPlayerOrThrow(String username) {

@@ -32,9 +32,12 @@ public class Player {
     @Column(nullable = false)
     private String password;
 
-    public Player(String username) {
-
+    public void recordWin() {
+        this.gamesPlayed++;
+        this.gamesWon++;
     }
 
-
+    public void recordLoss() {
+        this.gamesPlayed++;
+    }
 }

@@ -31,7 +31,7 @@ public class Game {
     @Builder.Default
     private PlayerTurn turn = PlayerTurn.PLAYER;
 
-    private String winner;
+    private PlayerTurn winner;
 
 
     @Builder.Default
