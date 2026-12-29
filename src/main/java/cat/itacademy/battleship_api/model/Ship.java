@@ -40,8 +40,8 @@ public class Ship {
 
 
     private void updateSunkStatus() {
-
-        if (this.hits.size() == this.size) {
+        int expectedSize = this.cells.isEmpty() ? this.size : this.cells.size();
+        if (this.hits.size() >= expectedSize) {
             this.sunk = true;
         }
     }

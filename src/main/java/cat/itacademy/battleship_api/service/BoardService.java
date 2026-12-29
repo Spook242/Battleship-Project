@@ -19,18 +19,19 @@ public class BoardService {
 
     public static final List<Integer> FLEET_SIZES = List.of(5, 4, 3, 3, 2);
     private static final List<Integer> EXPECTED_SORTED_SIZES = FLEET_SIZES.stream().sorted().toList();
+    private static final int MAX_PLACEMENT_ATTEMPTS = 1000;
     private static final Pattern COORDINATE_PATTERN = Pattern.compile("^[A-J](10|[1-9])$");
 
     private final Random random = new Random();
 
 
     public boolean processShot(Board board, String coordinate) {
-
+        if (coordinate == null || !COORDINATE_PATTERN.matcher(coordinate).matches()) {
+            throw new InvalidMoveException("Invalid coordinate format: " + coordinate);
+        }
 
         if (board.getShotsReceived().contains(coordinate)) {
-
-
-            throw new InvalidMoveException("Ya has disparado a la coordenada " + coordinate);
+            throw new InvalidMoveException("Coordinate already fired: " + coordinate);
         }
 
 
@@ -122,7 +123,11 @@ public class BoardService {
 
         for (int size : FLEET_SIZES) {
             boolean placed = false;
+            int attempts = 0;
             while (!placed) {
+                if (attempts++ >= MAX_PLACEMENT_ATTEMPTS) {
+                    throw new IllegalStateException("Failed to place ship of size " + size + " after " + MAX_PLACEMENT_ATTEMPTS + " attempts");
+                }
                 placed = tryToPlaceShip(board, size);
             }
         }
