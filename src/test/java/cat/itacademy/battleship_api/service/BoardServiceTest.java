@@ -1,9 +1,12 @@
 package cat.itacademy.battleship_api.service;
 
 import cat.itacademy.battleship_api.exception.InvalidGameActionException;
+import cat.itacademy.battleship_api.exception.InvalidMoveException;
+import cat.itacademy.battleship_api.model.Board;
 import cat.itacademy.battleship_api.model.Ship;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -118,5 +121,28 @@ class BoardServiceTest {
                 Ship.builder().cells(List.of("J9", "J10")).build()
         );
         assertThrows(InvalidGameActionException.class, () -> boardService.validateAndNormalizeFleet(duplicated));
+    }
+
+    @Test
+    void processShot_ShouldRejectInvalidCoordinateFormat() {
+        Board board = new Board();
+        assertThrows(InvalidMoveException.class, () -> boardService.processShot(board, "Z99"));
+        assertThrows(InvalidMoveException.class, () -> boardService.processShot(board, null));
+        assertThrows(InvalidMoveException.class, () -> boardService.processShot(board, "a1"));
+    }
+
+    @Test
+    void shipReceiveHit_ShouldSinkBasedOnCellsSize() {
+        Ship ship = Ship.builder()
+                .size(99)
+                .cells(new ArrayList<>(List.of("A1", "A2")))
+                .hits(new ArrayList<>())
+                .sunk(false)
+                .build();
+
+        assertTrue(ship.receiveHit("A1"));
+        assertFalse(ship.isSunk());
+        assertTrue(ship.receiveHit("A2"));
+        assertTrue(ship.isSunk());
     }
 }

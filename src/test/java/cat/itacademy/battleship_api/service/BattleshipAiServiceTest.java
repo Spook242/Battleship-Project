@@ -84,4 +84,63 @@ class BattleshipAiServiceTest {
         assertNotNull(target);
         assertTrue(target.matches("^[A-J](10|[1-9])$"), "Invalid coordinate: " + target);
     }
+
+    @Test
+    void calculateCpuTarget_ShouldHandleColumn10Numerically() {
+        Ship ship = Ship.builder()
+                .size(3)
+                .cells(List.of("A8", "A9", "A10"))
+                .hits(new ArrayList<>(List.of("A9", "A10")))
+                .sunk(false)
+                .build();
+        Board board = Board.builder()
+                .ships(List.of(ship))
+                .shotsReceived(new ArrayList<>(List.of("A9", "A10")))
+                .build();
+
+        String target = aiService.calculateCpuTarget(board);
+
+        assertEquals("A8", target);
+    }
+
+    @Test
+    void calculateCpuTarget_ShouldNotMixHitsAcrossDifferentDamagedShips() {
+        Ship shipA = Ship.builder()
+                .size(3)
+                .cells(List.of("A2", "A3", "A4"))
+                .hits(new ArrayList<>(List.of("A2", "A3")))
+                .sunk(false)
+                .build();
+        Ship shipB = Ship.builder()
+                .size(2)
+                .cells(List.of("F6", "G6"))
+                .hits(new ArrayList<>(List.of("F6")))
+                .sunk(false)
+                .build();
+        Board board = Board.builder()
+                .ships(List.of(shipA, shipB))
+                .shotsReceived(new ArrayList<>(List.of("A2", "A3", "F6")))
+                .build();
+
+        String target = aiService.calculateCpuTarget(board);
+
+        assertTrue(Set.of("A1", "A4").contains(target),
+                "Expected line target for shipA (A1 or A4), got: " + target);
+    }
+
+    @Test
+    void calculateCpuTarget_ShouldThrow_WhenBoardIsCompletelyFull() {
+        List<String> allShots = new ArrayList<>();
+        for (char r = 'A'; r <= 'J'; r++) {
+            for (int c = 1; c <= 10; c++) {
+                allShots.add("" + r + c);
+            }
+        }
+        Board board = Board.builder()
+                .ships(List.of(Ship.builder().size(2).cells(List.of("A1", "A2")).build()))
+                .shotsReceived(allShots)
+                .build();
+
+        assertThrows(IllegalStateException.class, () -> aiService.calculateCpuTarget(board));
+    }
 }
