@@ -9,7 +9,7 @@ public record GameResponse(
         Long playerId,
         GameStatus status,
         PlayerTurn turn,
-        String winner,
+        PlayerTurn winner,
         BoardResponse playerBoard,
         BoardResponse cpuBoard
 ) {
