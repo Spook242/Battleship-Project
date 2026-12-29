@@ -33,6 +33,18 @@ public class GlobalExceptionHandler {
         return buildResponse(HttpStatus.FORBIDDEN, exception.getMessage());
     }
 
+    @ExceptionHandler(InvalidCredentialsException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidCredentials(InvalidCredentialsException exception) {
+        log.warn("Authentication failed: {}", exception.getMessage());
+        return buildResponse(HttpStatus.UNAUTHORIZED, exception.getMessage());
+    }
+
+    @ExceptionHandler(UsernameAlreadyExistsException.class)
+    public ResponseEntity<ErrorResponse> handleUsernameConflict(UsernameAlreadyExistsException exception) {
+        log.warn("Registration conflict: {}", exception.getMessage());
+        return buildResponse(HttpStatus.CONFLICT, exception.getMessage());
+    }
+
     @ExceptionHandler({InvalidMoveException.class, InvalidGameActionException.class})
     public ResponseEntity<ErrorResponse> handleBadRequest(RuntimeException exception) {
         log.warn("Invalid game request: {}", exception.getMessage());

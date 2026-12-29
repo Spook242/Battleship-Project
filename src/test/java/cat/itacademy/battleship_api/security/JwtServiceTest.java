@@ -72,4 +72,12 @@ class JwtServiceTest {
 
         assertThrows(ExpiredJwtException.class, () -> jwtService.extractUsername(expiredToken));
     }
+
+    @Test
+    void extractValidUsername_ShouldReturnUsername_WhenTokenIsValid() {
+        String token = jwtService.generateToken("Admiral");
+
+        assertTrue(jwtService.extractValidUsername(token).isPresent());
+        assertEquals("Admiral", jwtService.extractValidUsername(token).get());
+    }
 }

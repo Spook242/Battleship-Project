@@ -13,6 +13,7 @@ import java.security.Key;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 
 @Service
@@ -50,6 +51,16 @@ public class JwtService {
 
     public String generateToken(Map<String, Object> extraClaims, String username) {
         return buildToken(extraClaims, username, jwtExpiration);
+    }
+
+    public Optional<String> extractValidUsername(String token) {
+        Claims claims = extractAllClaims(token);
+        String username = claims.getSubject();
+        Date expiration = claims.getExpiration();
+        if (username == null || username.isBlank() || expiration == null || expiration.before(new Date())) {
+            return Optional.empty();
+        }
+        return Optional.of(username);
     }
 
     public boolean isTokenValid(String token, String username) {
