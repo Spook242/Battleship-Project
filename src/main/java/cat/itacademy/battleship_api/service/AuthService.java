@@ -22,13 +22,13 @@ public class AuthService {
     private final JwtService jwtService;
 
     public AuthResponse register(AuthRequest request) {
-        if (playerRepository.findByUsername(request.getUsername()).isPresent()) {
+        if (playerRepository.findByUsername(request.username()).isPresent()) {
             throw new UsernameAlreadyExistsException("Username is already in use");
         }
 
         Player newPlayer = Player.builder()
-                .username(request.getUsername())
-                .password(passwordEncoder.encode(request.getPassword()))
+                .username(request.username())
+                .password(passwordEncoder.encode(request.password()))
                 .build();
 
         playerRepository.save(newPlayer);
@@ -38,10 +38,10 @@ public class AuthService {
     }
 
     public AuthResponse login(AuthRequest request) {
-        Player player = playerRepository.findByUsername(request.getUsername())
+        Player player = playerRepository.findByUsername(request.username())
                 .orElseThrow(() -> new InvalidCredentialsException(INVALID_CREDENTIALS_MESSAGE));
 
-        if (!passwordEncoder.matches(request.getPassword(), player.getPassword())) {
+        if (!passwordEncoder.matches(request.password(), player.getPassword())) {
             throw new InvalidCredentialsException(INVALID_CREDENTIALS_MESSAGE);
         }
 

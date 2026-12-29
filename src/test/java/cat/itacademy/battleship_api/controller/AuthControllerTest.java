@@ -38,10 +38,7 @@ class AuthControllerTest {
     private ObjectMapper objectMapper;
 
     private AuthRequest request(String username, String password) {
-        AuthRequest req = new AuthRequest();
-        req.setUsername(username);
-        req.setPassword(password);
-        return req;
+        return new AuthRequest(username, password);
     }
 
     @Test
@@ -49,7 +46,7 @@ class AuthControllerTest {
         when(authService.register(any(AuthRequest.class)))
                 .thenReturn(new AuthResponse("jwt-token", "User successfully registered"));
 
-        mockMvc.perform(post("/api/auth/register")
+        mockMvc.perform(post("/api/v1/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request("Captain", "Secret123"))))
                 .andExpect(status().isCreated())
@@ -61,7 +58,7 @@ class AuthControllerTest {
         when(authService.register(any(AuthRequest.class)))
                 .thenThrow(new UsernameAlreadyExistsException("Username is already in use"));
 
-        mockMvc.perform(post("/api/auth/register")
+        mockMvc.perform(post("/api/v1/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request("Captain", "Secret123"))))
                 .andExpect(status().isConflict())
@@ -71,7 +68,7 @@ class AuthControllerTest {
 
     @Test
     void register_ShouldReturnBadRequest_WhenPasswordTooShort() throws Exception {
-        mockMvc.perform(post("/api/auth/register")
+        mockMvc.perform(post("/api/v1/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request("Captain", "123"))))
                 .andExpect(status().isBadRequest())
@@ -83,7 +80,7 @@ class AuthControllerTest {
         when(authService.login(any(AuthRequest.class)))
                 .thenReturn(new AuthResponse("jwt-token", "Successful login"));
 
-        mockMvc.perform(post("/api/auth/login")
+        mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request("Captain", "Secret123"))))
                 .andExpect(status().isOk())
@@ -95,7 +92,7 @@ class AuthControllerTest {
         when(authService.login(any(AuthRequest.class)))
                 .thenThrow(new InvalidCredentialsException("Invalid username or password"));
 
-        mockMvc.perform(post("/api/auth/login")
+        mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request("Captain", "WrongPass"))))
                 .andExpect(status().isUnauthorized())

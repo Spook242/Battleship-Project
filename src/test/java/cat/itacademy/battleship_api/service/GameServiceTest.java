@@ -179,10 +179,24 @@ class GameServiceTest {
         List<PlayerScoreDTO> ranking = gameService.getRanking();
 
         assertEquals(2, ranking.size());
-        assertEquals("Ace", ranking.get(0).getUsername());
-        assertEquals(5L, ranking.get(0).getWins());
-        assertEquals("Rookie", ranking.get(1).getUsername());
-        assertEquals(2L, ranking.get(1).getWins());
+        assertEquals("Ace", ranking.get(0).username());
+        assertEquals(5L, ranking.get(0).wins());
+        assertEquals("Rookie", ranking.get(1).username());
+        assertEquals(2L, ranking.get(1).wins());
         verifyNoInteractions(gameRepository);
+    }
+
+    @Test
+    void getGame_ShouldReturnGameForOwnerAndDenyIntruder() {
+        Player owner = Player.builder().id(1L).username("Capitan").password("hashed").build();
+        Player intruder = Player.builder().id(2L).username("Intruder").password("hashed").build();
+        Game game = Game.builder().id("game-1").playerId(1L).status(GameStatus.PLAYING).build();
+
+        when(playerRepository.findByUsername("Capitan")).thenReturn(Optional.of(owner));
+        when(playerRepository.findByUsername("Intruder")).thenReturn(Optional.of(intruder));
+        when(gameRepository.findById("game-1")).thenReturn(Optional.of(game));
+
+        assertEquals("game-1", gameService.getGame("game-1", "Capitan").getId());
+        assertThrows(GameAccessDeniedException.class, () -> gameService.getGame("game-1", "Intruder"));
     }
 }

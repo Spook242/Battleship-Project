@@ -1,11 +1,6 @@
 package cat.itacademy.battleship_api.dto;
 
-import lombok.AllArgsConstructor;
-import lombok.Data;
-
-@Data
-@AllArgsConstructor
-public class AuthResponse {
-    private String token;
-    private String message;
-}
+public record AuthResponse(
+        String token,
+        String message
+) {}
