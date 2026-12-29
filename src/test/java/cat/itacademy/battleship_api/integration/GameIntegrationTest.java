@@ -21,6 +21,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -48,11 +49,9 @@ class GameIntegrationTest {
     }
 
     private String registerAndGetToken(String username, String password) throws Exception {
-        AuthRequest authRequest = new AuthRequest();
-        authRequest.setUsername(username);
-        authRequest.setPassword(password);
+        AuthRequest authRequest = new AuthRequest(username, password);
 
-        MvcResult result = mockMvc.perform(post("/api/auth/register")
+        MvcResult result = mockMvc.perform(post("/api/v1/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(authRequest)))
                 .andExpect(status().isCreated())
@@ -78,7 +77,7 @@ class GameIntegrationTest {
     void fullGameFlow() throws Exception {
         String ownerToken = registerAndGetToken("CapitanTest", "Secret123!");
 
-        MvcResult createResult = mockMvc.perform(post("/game/new")
+        MvcResult createResult = mockMvc.perform(post("/api/v1/games/new")
                         .header("Authorization", "Bearer " + ownerToken))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").exists())
@@ -89,15 +88,21 @@ class GameIntegrationTest {
         String gameId = objectMapper.readTree(createResult.getResponse().getContentAsString())
                 .get("id").asText();
 
-        mockMvc.perform(post("/game/" + gameId + "/start-battle")
+        mockMvc.perform(post("/api/v1/games/" + gameId + "/start-battle")
                         .header("Authorization", "Bearer " + ownerToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(validFleet())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("PLAYING"));
 
+        mockMvc.perform(get("/api/v1/games/" + gameId)
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(gameId))
+                .andExpect(jsonPath("$.cpuBoard.ships[0].cells").isEmpty());
+
         FireRequest fireRequest = new FireRequest("A1");
-        mockMvc.perform(post("/game/" + gameId + "/fire")
+        mockMvc.perform(post("/api/v1/games/" + gameId + "/fire")
                         .header("Authorization", "Bearer " + ownerToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(fireRequest)))
@@ -107,7 +112,7 @@ class GameIntegrationTest {
         assertTrue(gameSaved.getCpuBoard().getShotsReceived().contains("A1"));
 
         String intruderToken = registerAndGetToken("Intruder", "OtherPass123!");
-        mockMvc.perform(post("/game/" + gameId + "/fire")
+        mockMvc.perform(post("/api/v1/games/" + gameId + "/fire")
                         .header("Authorization", "Bearer " + intruderToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new FireRequest("B2"))))

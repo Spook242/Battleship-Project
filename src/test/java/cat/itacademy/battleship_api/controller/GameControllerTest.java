@@ -23,6 +23,7 @@ import java.util.List;
 
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -55,7 +56,7 @@ class GameControllerTest {
 
         when(gameService.startNewGame(eq(USERNAME))).thenReturn(mockGame);
 
-        mockMvc.perform(post("/game/new")
+        mockMvc.perform(post("/api/v1/games/new")
                         .principal(AUTH))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value("game-abc-123"))
@@ -63,10 +64,29 @@ class GameControllerTest {
     }
 
     @Test
+    void getGame_ShouldReturnMaskedGame_ForAuthenticatedOwner() throws Exception {
+        Game mockGame = Game.builder()
+                .id("game-abc-123")
+                .playerId(1L)
+                .status(GameStatus.PLAYING)
+                .cpuBoard(Board.builder()
+                        .ships(List.of(Ship.builder().size(2).cells(List.of("A1", "A2")).sunk(false).build()))
+                        .build())
+                .build();
+
+        when(gameService.getGame(eq("game-abc-123"), eq(USERNAME))).thenReturn(mockGame);
+
+        mockMvc.perform(get("/api/v1/games/{gameId}", "game-abc-123")
+                        .principal(AUTH))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value("game-abc-123"))
+                .andExpect(jsonPath("$.cpuBoard.ships[0].cells").isEmpty());
+    }
+
+    @Test
     void fire_ShouldMaskUnsunkEnemyShipsAndExposeHits() throws Exception {
         String gameId = "game-abc-123";
-        FireRequest request = new FireRequest();
-        request.setCoordinate("A5");
+        FireRequest request = new FireRequest("A5");
 
         Ship floatingEnemyShip = Ship.builder()
                 .type("Destroyer")
@@ -95,7 +115,7 @@ class GameControllerTest {
 
         when(gameService.playerMove(eq(gameId), eq("A5"), eq(USERNAME))).thenReturn(updatedGame);
 
-        mockMvc.perform(post("/game/{gameId}/fire", gameId)
+        mockMvc.perform(post("/api/v1/games/{gameId}/fire", gameId)
                         .principal(AUTH)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
@@ -126,7 +146,7 @@ class GameControllerTest {
 
         when(gameService.playCpuTurn(eq(gameId), eq(USERNAME))).thenReturn(finishedGame);
 
-        mockMvc.perform(post("/game/{gameId}/cpu-turn", gameId)
+        mockMvc.perform(post("/api/v1/games/{gameId}/cpu-turn", gameId)
                         .principal(AUTH))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.cpuBoard.ships[0].cells[0]").value("A5"))
@@ -135,9 +155,9 @@ class GameControllerTest {
 
     @Test
     void fire_ShouldReturnBadRequest_WhenCoordinateIsMissing() throws Exception {
-        FireRequest request = new FireRequest();
+        FireRequest request = new FireRequest(null);
 
-        mockMvc.perform(post("/game/game-abc-123/fire")
+        mockMvc.perform(post("/api/v1/games/game-abc-123/fire")
                         .principal(AUTH)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
@@ -152,7 +172,7 @@ class GameControllerTest {
 
         when(gameService.playCpuTurn(eq(gameId), eq(USERNAME))).thenReturn(gameAfterCpu);
 
-        mockMvc.perform(post("/game/{gameId}/cpu-turn", gameId)
+        mockMvc.perform(post("/api/v1/games/{gameId}/cpu-turn", gameId)
                         .principal(AUTH))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(gameId));

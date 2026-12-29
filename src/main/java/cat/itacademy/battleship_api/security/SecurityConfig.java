@@ -40,10 +40,10 @@ public class SecurityConfig {
                 .requestMatchers("/", "/index.html", "/styles.css", "/favicon.ico", "/images/**", "/sounds/**", "/videos/**", "/js/**", "/css/**", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
 
 
-                .requestMatchers("/game/ranking", "/api/auth/**").permitAll()
+                .requestMatchers("/api/v1/games/ranking", "/api/v1/auth/**").permitAll()
 
 
-                .requestMatchers("/game/**").authenticated()
+                .requestMatchers("/api/v1/games/**").authenticated()
 
                 .anyRequest().authenticated()).sessionManagement(session -> session.sessionCreationPolicy(STATELESS)).addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
 

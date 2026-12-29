@@ -1,5 +1,5 @@
-const API_URL = "/game";
-const AUTH_URL = "/api/auth";
+const API_URL = "/api/v1/games";
+const AUTH_URL = "/api/v1/auth";
 
 export const api = {
 
@@ -81,6 +81,17 @@ async register(username, password) {
         });
 
         if (!response.ok) throw new Error("Error executing CPU turn.");
+        return await response.json();
+    },
+
+    async getGame(gameId, token) {
+        const response = await fetch(`${API_URL}/${gameId}`, {
+            headers: {
+                "Authorization": "Bearer " + token
+            }
+        });
+
+        if (!response.ok) throw new Error("Error loading game.");
         return await response.json();
     },
 

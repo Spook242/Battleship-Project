@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/game")
+@RequestMapping("/api/v1/games")
 @RequiredArgsConstructor
 @Tag(name = "Game Controller", description = "Controlador principal para la lógica del juego Battleship")
 public class GameController {
@@ -31,6 +31,13 @@ public class GameController {
     public ResponseEntity<GameResponse> createGame(Authentication authentication) {
         Game game = gameService.startNewGame(authentication.getName());
         return new ResponseEntity<>(GameResponse.from(game), HttpStatus.CREATED);
+    }
+
+    @Operation(summary = "Obtener una partida", description = "Devuelve el estado actual de una partida perteneciente al jugador autenticado.")
+    @GetMapping("/{gameId}")
+    public ResponseEntity<GameResponse> getGame(@PathVariable String gameId, Authentication authentication) {
+        Game game = gameService.getGame(gameId, authentication.getName());
+        return ResponseEntity.ok(GameResponse.from(game));
     }
 
 
@@ -47,7 +54,7 @@ public class GameController {
     @PostMapping("/{gameId}/fire")
     public ResponseEntity<GameResponse> playerFire(@PathVariable String gameId, @Valid @RequestBody FireRequest request, Authentication authentication) {
 
-        Game game = gameService.playerMove(gameId, request.getCoordinate(), authentication.getName());
+        Game game = gameService.playerMove(gameId, request.coordinate(), authentication.getName());
         return ResponseEntity.ok(GameResponse.from(game));
     }
 

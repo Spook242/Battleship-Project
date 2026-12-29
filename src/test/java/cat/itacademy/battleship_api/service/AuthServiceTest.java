@@ -34,10 +34,7 @@ class AuthServiceTest {
     private AuthService authService;
 
     private AuthRequest request(String username, String password) {
-        AuthRequest req = new AuthRequest();
-        req.setUsername(username);
-        req.setPassword(password);
-        return req;
+        return new AuthRequest(username, password);
     }
 
     @Test
@@ -49,7 +46,7 @@ class AuthServiceTest {
 
         AuthResponse res = authService.register(req);
 
-        assertEquals("jwt-token", res.getToken());
+        assertEquals("jwt-token", res.token());
         verify(playerRepository).save(argThat(p ->
                 "Captain".equals(p.getUsername()) && "hashedPass".equals(p.getPassword())));
     }
@@ -72,8 +69,8 @@ class AuthServiceTest {
 
         AuthResponse res = authService.login(request("Captain", "plainPass"));
 
-        assertEquals("jwt-token", res.getToken());
-        assertEquals("Successful login", res.getMessage());
+        assertEquals("jwt-token", res.token());
+        assertEquals("Successful login", res.message());
     }
 
     @Test

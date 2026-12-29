@@ -42,6 +42,10 @@ public class GameService {
         return gameRepository.save(game);
     }
 
+    public Game getGame(String gameId, String authenticatedUsername) {
+        return findOwnedGameOrThrow(gameId, authenticatedUsername);
+    }
+
     public Game startBattle(String gameId, List<Ship> playerShips, String authenticatedUsername) {
         Game game = findOwnedGameOrThrow(gameId, authenticatedUsername);
 
@@ -123,10 +127,7 @@ public class GameService {
 
     public List<PlayerScoreDTO> getRanking() {
         return playerRepository.findTop10ByGamesWonGreaterThanOrderByGamesWonDesc(0).stream()
-                .map(player -> PlayerScoreDTO.builder()
-                        .username(player.getUsername())
-                        .wins(player.getGamesWon())
-                        .build())
+                .map(player -> new PlayerScoreDTO(player.getUsername(), player.getGamesWon()))
                 .toList();
     }
 
