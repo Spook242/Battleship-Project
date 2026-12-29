@@ -24,7 +24,7 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http.csrf(AbstractHttpConfigurer::disable).authorizeHttpRequests(req -> req
 
-                .requestMatchers("/", "/index.html", "/game_old.css", "/game_old.js", "/favicon.ico", "/images/**", "/sounds/**", "/videos/**", "/js/**", "/css/**", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
+                .requestMatchers("/", "/index.html", "/styles.css", "/favicon.ico", "/images/**", "/sounds/**", "/videos/**", "/js/**", "/css/**", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
 
 
                 .requestMatchers("/game/ranking", "/api/auth/**").permitAll()
