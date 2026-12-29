@@ -23,7 +23,7 @@ export const audioManager = {
         if (sonar) {
             sonar.volume = 1.0;
             sonar.currentTime = 0; 
-            sonar.play().catch(e => console.error("Error reproduciendo sonar:", e));
+            sonar.play().catch(e => console.error("Error playing sonar:", e));
         }
     },
     playWater() {

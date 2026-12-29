@@ -6,7 +6,7 @@ export const uiManager = {
         const textEl = document.getElementById('radar-alert-text');
 
         if (!modal || !titleEl || !textEl) {
-            console.error("Elementos del radar no encontrados en el HTML");
+            console.error("Radar modal elements not found in HTML");
             alert(`${title}\n\n${message}`);
             return;
         }
@@ -218,7 +218,7 @@ export const uiManager = {
             resultVideo.style.border = "4px solid #8B0000";
         }
 
-        resultVideo.play().catch(e => console.log("Error al reproducir vídeo:", e));
+        resultVideo.play().catch(e => console.log("Error playing video:", e));
     },
 
     stopVideo() {

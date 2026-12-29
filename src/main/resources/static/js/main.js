@@ -106,7 +106,7 @@ async function handleSetupComplete(placedShips) {
         refreshGameScreen(game);
         checkGameStatus(game);
     } catch (error) {
-        console.error("Error al iniciar la batalla:", error);
+        console.error("Error starting battle:", error);
     } finally {
         gameState.isRequestInFlight = false;
     }
@@ -144,7 +144,7 @@ async function fire(coordinate) {
 
         checkGameStatus(game);
     } catch (error) {
-        console.error("Error disparando:", error);
+        console.error("Error firing shot:", error);
     } finally {
         gameState.isRequestInFlight = false;
     }
