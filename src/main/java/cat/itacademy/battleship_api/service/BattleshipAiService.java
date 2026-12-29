@@ -1,6 +1,7 @@
 package cat.itacademy.battleship_api.service;
 
 import cat.itacademy.battleship_api.model.Board;
+import cat.itacademy.battleship_api.model.Coordinate;
 import cat.itacademy.battleship_api.model.Ship;
 import org.springframework.stereotype.Service;
 
@@ -10,6 +11,8 @@ import java.util.*;
 public class BattleshipAiService {
 
     private static final int MAX_HUNT_ATTEMPTS = 5000;
+    private static final int[][] CARDINAL_DIRECTIONS = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+
     private final Random random = new Random();
 
     public String calculateCpuTarget(Board opponentBoard) {
@@ -32,9 +35,10 @@ public class BattleshipAiService {
 
         for (Ship ship : damagedShips) {
             for (String hit : ship.getHits()) {
-                for (String neighbor : getNeighbors(hit)) {
-                    if (!shotsFired.contains(neighbor)) {
-                        return neighbor;
+                for (Coordinate neighbor : getNeighbors(Coordinate.parse(hit))) {
+                    String notation = neighbor.toNotation();
+                    if (!shotsFired.contains(notation)) {
+                        return notation;
                     }
                 }
             }
@@ -56,120 +60,95 @@ public class BattleshipAiService {
         int attempts = 0;
 
         while (attempts < MAX_HUNT_ATTEMPTS) {
-            char row = (char) ('A' + random.nextInt(10));
-            int col = 1 + random.nextInt(10);
-            String coord = formatCoord(row, col);
+            Coordinate candidate = new Coordinate(
+                    random.nextInt(Coordinate.BOARD_SIZE),
+                    random.nextInt(Coordinate.BOARD_SIZE));
+            String notation = candidate.toNotation();
             attempts++;
 
-            if (!shots.contains(coord) && fitsInGap(row, col, shots, targetSize)) {
-                return coord;
+            if (!shots.contains(notation) && fitsInGap(candidate, shots, targetSize)) {
+                return notation;
             }
         }
 
         return findFirstFreeCell(shots);
     }
 
-    private boolean fitsInGap(char row, int col, Set<String> shots, int targetSize) {
-        int freeLeft = countFreeSpaces(row, col, 0, -1, shots);
-        int freeRight = countFreeSpaces(row, col, 0, 1, shots);
-        if ((freeLeft + 1 + freeRight) >= targetSize) {
+    private boolean fitsInGap(Coordinate origin, Set<String> shots, int targetSize) {
+        int freeHorizontal = countFreeSpaces(origin, 0, -1, shots) + 1 + countFreeSpaces(origin, 0, 1, shots);
+        if (freeHorizontal >= targetSize) {
             return true;
         }
 
-        int freeUp = countFreeSpaces(row, col, -1, 0, shots);
-        int freeDown = countFreeSpaces(row, col, 1, 0, shots);
-        return (freeUp + 1 + freeDown) >= targetSize;
+        int freeVertical = countFreeSpaces(origin, -1, 0, shots) + 1 + countFreeSpaces(origin, 1, 0, shots);
+        return freeVertical >= targetSize;
     }
 
-    private int countFreeSpaces(char startRow, int startCol, int dRow, int dCol, Set<String> shots) {
+    private int countFreeSpaces(Coordinate origin, int dRow, int dCol, Set<String> shots) {
         int count = 0;
-        char currentRow = (char) (startRow + dRow);
-        int currentCol = startCol + dCol;
+        Optional<Coordinate> next = origin.offset(dRow, dCol);
 
-        while (isValidCoordinate(currentRow, currentCol)) {
-            if (shots.contains(formatCoord(currentRow, currentCol))) {
-                break;
-            }
+        while (next.isPresent() && !shots.contains(next.get().toNotation())) {
             count++;
-            currentRow = (char) (currentRow + dRow);
-            currentCol += dCol;
+            next = next.get().offset(dRow, dCol);
         }
         return count;
     }
 
     private String getLineStrategyTarget(List<String> hits, Set<String> alreadyShot) {
-        int minRow = Integer.MAX_VALUE;
-        int maxRow = Integer.MIN_VALUE;
-        int minCol = Integer.MAX_VALUE;
-        int maxCol = Integer.MIN_VALUE;
-
-        for (String hit : hits) {
-            int row = hit.charAt(0);
-            int col = parseCol(hit);
-            minRow = Math.min(minRow, row);
-            maxRow = Math.max(maxRow, row);
-            minCol = Math.min(minCol, col);
-            maxCol = Math.max(maxCol, col);
-        }
+        List<Coordinate> parsed = hits.stream().map(Coordinate::parse).toList();
+        int minRow = parsed.stream().mapToInt(Coordinate::row).min().orElseThrow();
+        int maxRow = parsed.stream().mapToInt(Coordinate::row).max().orElseThrow();
+        int minCol = parsed.stream().mapToInt(Coordinate::col).min().orElseThrow();
+        int maxCol = parsed.stream().mapToInt(Coordinate::col).max().orElseThrow();
 
         if (minRow == maxRow) {
-            char row = (char) minRow;
-            String left = formatCoord(row, minCol - 1);
-            if (isValidCoordinate(row, minCol - 1) && !alreadyShot.contains(left)) {
-                return left;
+            Optional<String> left = new Coordinate(minRow, minCol).offset(0, -1)
+                    .map(Coordinate::toNotation)
+                    .filter(c -> !alreadyShot.contains(c));
+            if (left.isPresent()) {
+                return left.get();
             }
-            String right = formatCoord(row, maxCol + 1);
-            if (isValidCoordinate(row, maxCol + 1) && !alreadyShot.contains(right)) {
-                return right;
-            }
-        } else if (minCol == maxCol) {
-            String up = formatCoord((char) (minRow - 1), minCol);
-            if (isValidCoordinate((char) (minRow - 1), minCol) && !alreadyShot.contains(up)) {
-                return up;
-            }
-            String down = formatCoord((char) (maxRow + 1), minCol);
-            if (isValidCoordinate((char) (maxRow + 1), minCol) && !alreadyShot.contains(down)) {
-                return down;
-            }
+            return new Coordinate(minRow, maxCol).offset(0, 1)
+                    .map(Coordinate::toNotation)
+                    .filter(c -> !alreadyShot.contains(c))
+                    .orElse(null);
         }
+
+        if (minCol == maxCol) {
+            Optional<String> up = new Coordinate(minRow, minCol).offset(-1, 0)
+                    .map(Coordinate::toNotation)
+                    .filter(c -> !alreadyShot.contains(c));
+            if (up.isPresent()) {
+                return up.get();
+            }
+            return new Coordinate(maxRow, minCol).offset(1, 0)
+                    .map(Coordinate::toNotation)
+                    .filter(c -> !alreadyShot.contains(c))
+                    .orElse(null);
+        }
+
         return null;
     }
 
-    private List<String> getNeighbors(String coord) {
-        List<String> neighbors = new ArrayList<>();
-        char row = coord.charAt(0);
-        int col = parseCol(coord);
-
-        if (row > 'A') neighbors.add(formatCoord((char) (row - 1), col));
-        if (row < 'J') neighbors.add(formatCoord((char) (row + 1), col));
-        if (col > 1) neighbors.add(formatCoord(row, col - 1));
-        if (col < 10) neighbors.add(formatCoord(row, col + 1));
-
+    private List<Coordinate> getNeighbors(Coordinate origin) {
+        List<Coordinate> neighbors = new ArrayList<>(CARDINAL_DIRECTIONS.length);
+        for (int[] dir : CARDINAL_DIRECTIONS) {
+            origin.offset(dir[0], dir[1]).ifPresent(neighbors::add);
+        }
         Collections.shuffle(neighbors, random);
         return neighbors;
     }
 
-    private boolean isValidCoordinate(char row, int col) {
-        return row >= 'A' && row <= 'J' && col >= 1 && col <= 10;
-    }
-
     private String findFirstFreeCell(Set<String> shots) {
-        for (char r = 'A'; r <= 'J'; r++) {
-            for (int c = 1; c <= 10; c++) {
-                String coord = formatCoord(r, c);
-                if (!shots.contains(coord)) {
-                    return coord;
+        for (int row = 0; row < Coordinate.BOARD_SIZE; row++) {
+            for (int col = 0; col < Coordinate.BOARD_SIZE; col++) {
+                String notation = new Coordinate(row, col).toNotation();
+                if (!shots.contains(notation)) {
+                    return notation;
                 }
             }
         }
         throw new IllegalStateException("No available cells left on board");
-    }
-
-    private int parseCol(String coord) {
-        return Integer.parseInt(coord.substring(1));
-    }
-
-    private String formatCoord(char row, int col) {
-        return "" + row + col;
     }
 }
