@@ -3,16 +3,21 @@ package cat.itacademy.battleship_api.controller;
 import cat.itacademy.battleship_api.dto.FireRequest;
 import cat.itacademy.battleship_api.dto.JoinMatchRequest;
 import cat.itacademy.battleship_api.dto.MatchResponse;
+import cat.itacademy.battleship_api.dto.StreamTicketResponse;
 import cat.itacademy.battleship_api.model.Ship;
+import cat.itacademy.battleship_api.service.MatchEventPublisher;
 import cat.itacademy.battleship_api.service.MatchService;
+import cat.itacademy.battleship_api.service.StreamTicketService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.List;
 
@@ -23,6 +28,8 @@ import java.util.List;
 public class MatchController {
 
     private final MatchService matchService;
+    private final StreamTicketService streamTicketService;
+    private final MatchEventPublisher matchEventPublisher;
 
     @Operation(summary = "Create a PvP match room", description = "Creates a new room in WAITING_FOR_OPPONENT status with a unique 6-character code.")
     @PostMapping
@@ -60,5 +67,20 @@ public class MatchController {
     @PostMapping("/{matchId}/surrender")
     public ResponseEntity<MatchResponse> surrender(@PathVariable String matchId, Authentication authentication) {
         return ResponseEntity.ok(matchService.surrender(matchId, authentication.getName()));
+    }
+
+    @Operation(summary = "Issue a one-time SSE stream ticket", description = "Issues a short-lived single-use ticket for opening the match SSE event stream.")
+    @PostMapping("/{matchId}/stream-ticket")
+    public ResponseEntity<StreamTicketResponse> issueStreamTicket(@PathVariable String matchId, Authentication authentication) {
+        Long playerId = matchService.verifyParticipantAndGetPlayerId(matchId, authentication.getName());
+        return ResponseEntity.ok(streamTicketService.issueTicket(matchId, playerId));
+    }
+
+    @Operation(summary = "Subscribe to match SSE events", description = "Opens a Server-Sent Events stream using a one-time stream ticket.")
+    @GetMapping(value = "/{matchId}/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter streamEvents(@PathVariable String matchId, @RequestParam String ticket) {
+        Long playerId = streamTicketService.consumeTicket(ticket, matchId);
+        MatchResponse initialState = matchService.getMatchForPlayerId(matchId, playerId);
+        return matchEventPublisher.subscribe(matchId, playerId, initialState);
     }
 }

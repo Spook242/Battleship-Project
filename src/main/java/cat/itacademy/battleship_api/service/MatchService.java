@@ -41,6 +41,7 @@ public class MatchService {
     private final MatchRepository matchRepository;
     private final PlayerRepository playerRepository;
     private final BoardService boardService;
+    private final MatchEventPublisher eventPublisher;
 
     public MatchResponse createMatch(String username) {
         Player player = findPlayerOrThrow(username);
@@ -87,6 +88,7 @@ public class MatchService {
 
         Match saved = matchRepository.save(match);
         log.info("Player {} joined PvP match {} (room {})", player.getUsername(), saved.getId(), saved.getRoomCode());
+        eventPublisher.publishToPlayer(saved, saved.getPlayer1Id(), "OPPONENT_JOINED", player.getUsername());
         return MatchResponse.forPlayer(saved, player.getId());
     }
 
@@ -127,6 +129,11 @@ public class MatchService {
 
         match.setUpdatedAt(Instant.now());
         Match saved = matchRepository.save(match);
+        if (saved.getStatus() == MatchStatus.PLAYING) {
+            eventPublisher.publishToBoth(saved, "BATTLE_STARTED", player.getUsername());
+        } else {
+            eventPublisher.publishToPlayer(saved, saved.getOpponentId(player.getId()), "OPPONENT_READY", player.getUsername());
+        }
         return MatchResponse.forPlayer(saved, player.getId());
     }
 
@@ -143,7 +150,10 @@ public class MatchService {
         }
 
         Board opponentBoard = match.isPlayer1(player.getId()) ? match.getPlayer2Board() : match.getPlayer1Board();
+        String normalizedCoordinate = coordinate.trim().toUpperCase();
         boolean hit = boardService.processShot(opponentBoard, coordinate);
+        boolean sunk = hit && opponentBoard.getShips().stream()
+                .anyMatch(ship -> ship.isSunk() && ship.getCells().contains(normalizedCoordinate));
 
         if (opponentBoard.areAllShipsSunk()) {
             match.setStatus(MatchStatus.FINISHED);
@@ -157,6 +167,8 @@ public class MatchService {
 
         match.setUpdatedAt(Instant.now());
         Match saved = matchRepository.save(match);
+        String eventType = saved.getStatus() == MatchStatus.FINISHED ? "MATCH_FINISHED" : "SHOT_FIRED";
+        eventPublisher.publishShot(saved, eventType, player.getUsername(), normalizedCoordinate, hit, sunk);
         return MatchResponse.forPlayer(saved, player.getId());
     }
 
@@ -177,7 +189,19 @@ public class MatchService {
 
         Match saved = matchRepository.save(match);
         log.info("Player {} surrendered PvP match {}", player.getUsername(), saved.getId());
+        eventPublisher.publishToPlayer(saved, saved.getOpponentId(player.getId()), "MATCH_FINISHED", player.getUsername());
         return MatchResponse.forPlayer(saved, player.getId());
+    }
+
+    public Long verifyParticipantAndGetPlayerId(String matchId, String username) {
+        Player player = findPlayerOrThrow(username);
+        findParticipantMatchOrThrow(matchId, player.getId());
+        return player.getId();
+    }
+
+    public MatchResponse getMatchForPlayerId(String matchId, Long playerId) {
+        Match match = findMatchOrThrow(matchId);
+        return MatchResponse.forPlayer(match, playerId);
     }
 
     private Player findPlayerOrThrow(String username) {
