@@ -1,5 +1,6 @@
 const API_URL = "/api/v1/games";
 const AUTH_URL = "/api/v1/auth";
+const MATCH_URL = "/api/v1/matches";
 
 async function parseErrorMessage(response, fallback) {
     try {
@@ -107,6 +108,33 @@ export const api = {
         const response = await fetch(`${API_URL}/ranking`);
 
         if (!response.ok) throw new Error("Error obtaining ranking.");
+        return await response.json();
+    },
+
+    async createMatch(token) {
+        const response = await fetch(MATCH_URL, {
+            method: "POST",
+            headers: { "Authorization": "Bearer " + token }
+        });
+        if (!response.ok) throw new Error(await parseErrorMessage(response, "Error creating room."));
+        return await response.json();
+    },
+
+    async joinMatch(roomCode, token) {
+        const response = await fetch(`${MATCH_URL}/join`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+            body: JSON.stringify({ roomCode })
+        });
+        if (!response.ok) throw new Error(await parseErrorMessage(response, "Error joining room."));
+        return await response.json();
+    },
+
+    async getMatch(matchId, token) {
+        const response = await fetch(`${MATCH_URL}/${matchId}`, {
+            headers: { "Authorization": "Bearer " + token }
+        });
+        if (!response.ok) throw new Error(await parseErrorMessage(response, "Error loading match."));
         return await response.json();
     }
 };
