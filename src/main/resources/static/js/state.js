@@ -27,6 +27,27 @@ export const gameState = {
         localStorage.setItem("jwt_token", token);
     },
 
+    savePvpSession(match) {
+        sessionStorage.setItem("pvp_session", JSON.stringify({
+            matchId: match.id,
+            roomCode: match.roomCode,
+            username: this.username
+        }));
+    },
+
+    loadPvpSession() {
+        try {
+            const raw = sessionStorage.getItem("pvp_session");
+            return raw ? JSON.parse(raw) : null;
+        } catch {
+            return null;
+        }
+    },
+
+    clearPvpSession() {
+        sessionStorage.removeItem("pvp_session");
+    },
+
     reset() {
         this.gameId = null;
         this.isFinished = false;
@@ -49,6 +70,7 @@ export const gameState = {
         this.reset();
         this.username = "";
         this.pendingRoomCode = null;
+        this.clearPvpSession();
         localStorage.removeItem("jwt_token");
     },
 

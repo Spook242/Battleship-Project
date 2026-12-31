@@ -3,8 +3,10 @@ import { audioManager } from './audio.js';
 import { gameState } from './state.js';
 import { uiManager } from './ui.js';
 import { setupManager } from './setup.js';
+import { realtimeClient } from './realtime.js';
 
 let cpuTimer = null;
+let lastProcessedShotKey = null;
 
 function clearPendingTimers() {
     if (cpuTimer !== null) {
@@ -83,12 +85,18 @@ async function enterLobby(username, token) {
 async function createPvpRoom() {
     uiManager.hideLobbyError();
     try {
-        const match = await api.createMatch(gameState.token || localStorage.getItem('jwt_token'));
+        const token = gameState.token || localStorage.getItem('jwt_token');
+        const match = await api.createMatch(token);
+        gameState.token = token;
         gameState.mode = "PVP";
         gameState.matchId = match.id;
         gameState.roomCode = match.roomCode;
         gameState.opponentUsername = null;
+        gameState.isFinished = false;
+        lastProcessedShotKey = null;
+        gameState.savePvpSession(match);
         uiManager.showWaitingRoom(match);
+        realtimeClient.connect(match.id, token, handleMatchEvent);
     } catch (error) {
         uiManager.showLobbyError("⚠️ " + error.message);
     }
@@ -102,14 +110,202 @@ async function joinPvpRoom(rawCode) {
     }
     uiManager.hideLobbyError();
     try {
-        const match = await api.joinMatch(code, gameState.token || localStorage.getItem('jwt_token'));
+        const token = gameState.token || localStorage.getItem('jwt_token');
+        const match = await api.joinMatch(code, token);
+        gameState.token = token;
         gameState.mode = "PVP";
         gameState.matchId = match.id;
         gameState.roomCode = match.roomCode;
         gameState.opponentUsername = match.opponentUsername;
-        uiManager.showWaitingRoom(match);
+        gameState.isFinished = false;
+        lastProcessedShotKey = null;
+        gameState.savePvpSession(match);
+        realtimeClient.connect(match.id, token, handleMatchEvent);
+        if (match.status === "SETUP") {
+            startPvpSetup(match);
+        } else {
+            uiManager.showWaitingRoom(match);
+        }
     } catch (error) {
         uiManager.showLobbyError("⚠️ " + error.message);
+    }
+}
+
+function startPvpSetup(match) {
+    clearPendingTimers();
+    gameState.mode = "PVP";
+    gameState.matchId = match.id;
+    gameState.roomCode = match.roomCode;
+    gameState.opponentUsername = match.opponentUsername;
+    gameState.isFinished = false;
+    lastProcessedShotKey = null;
+
+    audioManager.stopAllMusic();
+    audioManager.playIntro();
+    uiManager.showGamePanel();
+    setupManager.start(handlePvpSetupComplete);
+
+    if (match.opponentReady) {
+        uiManager.updateStatusText(
+            "OPPONENT READY! Place your fleet (Press 'R' to Rotate)",
+            "Current Ship Size: " + gameState.getCurrentShipSize()
+        );
+    }
+}
+
+async function handlePvpSetupComplete(placedShips) {
+    gameState.isRequestInFlight = true;
+    try {
+        const match = await api.readyMatch(gameState.matchId, placedShips, gameState.token);
+        syncPvpMatch(match);
+    } catch (error) {
+        console.error("Error deploying PvP fleet:", error);
+        uiManager.showRadarAlert("DEPLOYMENT ERROR", error.message, 4000);
+    } finally {
+        gameState.isRequestInFlight = false;
+    }
+}
+
+function renderPvpBoards(match) {
+    uiManager.updateBoard("player-board", match.myBoard, false);
+    uiManager.updateBoard("cpu-board", match.opponentBoard, true, fire);
+    uiManager.updateFleetStatusPanel("player-status-panel", match.myBoard.ships);
+    uiManager.updateFleetStatusPanel("cpu-status-panel", match.opponentBoard.ships);
+}
+
+function syncPvpMatch(match) {
+    if (!match) return;
+    gameState.mode = "PVP";
+    gameState.matchId = match.id;
+    gameState.roomCode = match.roomCode;
+    gameState.opponentUsername = match.opponentUsername || gameState.opponentUsername;
+    const oppName = (gameState.opponentUsername || "OPPONENT").toUpperCase();
+
+    if (match.status === "WAITING_FOR_OPPONENT") {
+        uiManager.showWaitingRoom(match);
+    } else if (match.status === "SETUP") {
+        if (!match.myReady) {
+            if (!gameState.setup.isActive) {
+                startPvpSetup(match);
+            } else if (match.opponentReady) {
+                uiManager.updateStatusText(
+                    `${oppName} IS READY! Place your fleet (Press 'R' to Rotate)`,
+                    "Current Ship Size: " + gameState.getCurrentShipSize()
+                );
+            }
+        } else {
+            uiManager.showGamePanel();
+            renderPvpBoards(match);
+            document.getElementById("cpu-board").style.opacity = "0.5";
+            uiManager.updateStatusText("FLEET DEPLOYED!", `WAITING FOR ${oppName}...`);
+        }
+    } else if (match.status === "PLAYING") {
+        setupManager.cancel();
+        uiManager.showGamePanel();
+        document.getElementById("cpu-board").style.opacity = "1";
+        gameState.currentTurn = match.yourTurn ? "PLAYER" : "OPPONENT";
+        renderPvpBoards(match);
+        uiManager.updateStatusText(
+            match.yourTurn ? "WAITING FOR COORDINATES..." : `${oppName} IS AIMING...`,
+            match.yourTurn ? "YOUR TURN... 🟢" : `${oppName}'S TURN... 🔴`
+        );
+    } else if (match.status === "FINISHED") {
+        if (gameState.isFinished) return;
+        setupManager.cancel();
+        realtimeClient.disconnect();
+        gameState.clearPvpSession();
+        gameState.isFinished = true;
+        gameState.currentTurn = null;
+        uiManager.showGamePanel();
+        document.getElementById("cpu-board").style.opacity = "1";
+        renderPvpBoards(match);
+        uiManager.updateStatusText("GAME OVER", "");
+        audioManager.stopIntro();
+        uiManager.showGameOverModal(match.youWon ? "PLAYER" : "CPU");
+        if (match.youWon) audioManager.playWin();
+        else audioManager.playLose();
+    }
+}
+
+function applyShotFeedback(event) {
+    if (!event.coordinate || !event.match) return;
+    const myShots = event.match.myBoard.shotsReceived.length;
+    const oppShots = event.match.opponentBoard.shotsReceived.length;
+    const shotKey = `${event.actor}:${event.coordinate}:${myShots}:${oppShots}`;
+    if (shotKey === lastProcessedShotKey) return;
+    lastProcessedShotKey = shotKey;
+
+    const isMyShot = event.actor === gameState.username;
+    const boardId = isMyShot ? "cpu-board" : "player-board";
+    const alertId = isMyShot ? "player-alert-panel" : "cpu-alert-panel";
+    uiManager.updateAlertPanel(alertId, event.coordinate, event.hit, !isMyShot);
+
+    if (event.hit) {
+        audioManager.playBoom();
+        uiManager.showExplosion(event.coordinate, boardId);
+        if (event.sunk && event.match.status !== "FINISHED") {
+            audioManager.playMayday();
+            uiManager.showShotMessage(`${event.actor}: ${event.coordinate} HIT AND SUNK! ☠️`, "sunk");
+        }
+    } else {
+        audioManager.playWater();
+    }
+}
+
+function handleMatchEvent(event) {
+    if (!event || !event.match) return;
+
+    if (event.type === "OPPONENT_JOINED") {
+        uiManager.showRadarAlert("OPPONENT JOINED", `${event.actor} entered the room! Deploy your fleet.`, 3500);
+        audioManager.playSonar();
+        startPvpSetup(event.match);
+        return;
+    }
+
+    if (event.type === "BATTLE_STARTED") {
+        audioManager.playSonar();
+        syncPvpMatch(event.match);
+        return;
+    }
+
+    if (event.type === "SHOT_FIRED") {
+        syncPvpMatch(event.match);
+        applyShotFeedback(event);
+        return;
+    }
+
+    if (event.type === "MATCH_FINISHED") {
+        const wasFinished = gameState.isFinished;
+        syncPvpMatch(event.match);
+        if (event.coordinate) {
+            applyShotFeedback(event);
+        } else if (!wasFinished) {
+            uiManager.showRadarAlert("MATCH FINISHED", `${event.actor} surrendered.`, 4000);
+        }
+        return;
+    }
+
+    syncPvpMatch(event.match);
+}
+
+async function recoverPvpSession(savedToken, savedPvp) {
+    try {
+        const match = await api.getMatch(savedPvp.matchId, savedToken);
+        if (match.status === "FINISHED" || match.status === "CANCELLED") {
+            gameState.clearPvpSession();
+            return;
+        }
+        gameState.token = savedToken;
+        gameState.username = savedPvp.username || match.myUsername;
+        gameState.mode = "PVP";
+        gameState.matchId = match.id;
+        gameState.roomCode = match.roomCode;
+        gameState.opponentUsername = match.opponentUsername;
+        gameState.isFinished = false;
+        syncPvpMatch(match);
+        realtimeClient.connect(match.id, savedToken, handleMatchEvent);
+    } catch {
+        gameState.clearPvpSession();
     }
 }
 
@@ -181,6 +377,23 @@ async function handleSetupComplete(placedShips) {
 
 async function fire(coordinate) {
     if (gameState.isFinished || gameState.isRequestInFlight || gameState.currentTurn !== "PLAYER") {
+        return;
+    }
+
+    if (gameState.mode === "PVP") {
+        gameState.isRequestInFlight = true;
+        try {
+            const match = await api.fireMatch(gameState.matchId, coordinate, gameState.token);
+            audioManager.playShot();
+            const isHit = match.opponentBoard.hits.includes(coordinate);
+            const isSunk = match.opponentBoard.ships.some(ship => ship.sunk && ship.cells.includes(coordinate));
+            syncPvpMatch(match);
+            applyShotFeedback({ actor: gameState.username, coordinate, hit: isHit, sunk: isSunk, match });
+        } catch (error) {
+            console.error("Error firing PvP shot:", error);
+        } finally {
+            gameState.isRequestInFlight = false;
+        }
         return;
     }
 
@@ -312,18 +525,34 @@ async function showRanking() {
 function restartGame() {
     clearPendingTimers();
     setupManager.cancel();
-    gameState.reset();
+    realtimeClient.disconnect();
+    gameState.clearPvpSession();
+    lastProcessedShotKey = null;
 
     audioManager.stopAllMusic();
     uiManager.stopConfetti();
     uiManager.stopVideo();
 
+    if (gameState.mode === "PVP") {
+        const savedUsername = gameState.username;
+        const savedToken = gameState.token || localStorage.getItem('jwt_token');
+        gameState.reset();
+        gameState.username = savedUsername;
+        gameState.token = savedToken;
+        uiManager.showLobbyPanel(savedUsername);
+        audioManager.playIntro();
+        return;
+    }
+
+    gameState.reset();
     createGame();
 }
 
 function exitToMenu() {
     clearPendingTimers();
     setupManager.cancel();
+    realtimeClient.disconnect();
+    lastProcessedShotKey = null;
     gameState.fullReset();
 
     audioManager.stopAllMusic();
@@ -352,7 +581,11 @@ document.addEventListener('DOMContentLoaded', () => {
         joinPvpRoom(document.getElementById("room-code-input").value);
     });
     document.getElementById("btn-copy-invite").addEventListener("click", copyInviteLink);
-    document.getElementById("btn-leave-room").addEventListener("click", () => uiManager.showLobbyPanel(gameState.username));
+    document.getElementById("btn-leave-room").addEventListener("click", () => {
+        realtimeClient.disconnect();
+        gameState.clearPvpSession();
+        uiManager.showLobbyPanel(gameState.username);
+    });
     document.getElementById("btn-lobby-ranking").addEventListener("click", showRanking);
     document.getElementById("btn-logout").addEventListener("click", exitToMenu);
 
@@ -361,6 +594,12 @@ document.addEventListener('DOMContentLoaded', () => {
         gameState.pendingRoomCode = roomParam;
         document.getElementById("room-code-input").value = roomParam;
         uiManager.showInviteBanner(roomParam);
+    } else {
+        const savedToken = localStorage.getItem("jwt_token");
+        const savedPvp = gameState.loadPvpSession();
+        if (savedToken && savedPvp && savedPvp.matchId) {
+            recoverPvpSession(savedToken, savedPvp);
+        }
     }
 
     audioManager.playIntro();
