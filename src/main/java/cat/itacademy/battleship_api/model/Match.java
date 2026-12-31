@@ -48,6 +48,7 @@ public class Match {
     private Long currentTurnPlayerId;
     private Long winnerPlayerId;
     private FinishReason finishReason;
+    private String rematchMatchId;
 
     private Instant createdAt;
     private Instant updatedAt;

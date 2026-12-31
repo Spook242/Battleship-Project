@@ -75,6 +75,29 @@ public class SseMatchEventPublisher implements MatchEventPublisher {
         }
     }
 
+    @Override
+    public void publishRematch(String previousMatchId, Match newMatch, String actor) {
+        if (newMatch.getPlayer1Id() != null) {
+            send(previousMatchId, newMatch.getPlayer1Id(), "REMATCH_CREATED",
+                    MatchEvent.state("REMATCH_CREATED", MatchResponse.forPlayer(newMatch, newMatch.getPlayer1Id()), actor));
+        }
+        if (newMatch.getPlayer2Id() != null) {
+            send(previousMatchId, newMatch.getPlayer2Id(), "REMATCH_CREATED",
+                    MatchEvent.state("REMATCH_CREATED", MatchResponse.forPlayer(newMatch, newMatch.getPlayer2Id()), actor));
+        }
+    }
+
+    @Override
+    public void publishEmote(Match match, String actor, String emote) {
+        MatchEvent event = MatchEvent.emote(actor, emote);
+        if (match.getPlayer1Id() != null) {
+            send(match.getId(), match.getPlayer1Id(), "EMOTE", event);
+        }
+        if (match.getPlayer2Id() != null) {
+            send(match.getId(), match.getPlayer2Id(), "EMOTE", event);
+        }
+    }
+
     @Scheduled(fixedRate = 25_000)
     public void sendHeartbeats() {
         emitters.forEach((matchId, matchEmitters) -> matchEmitters.forEach((playerId, emitter) -> {

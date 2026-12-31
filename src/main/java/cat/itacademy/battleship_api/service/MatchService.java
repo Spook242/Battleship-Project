@@ -1,6 +1,7 @@
 package cat.itacademy.battleship_api.service;
 
 import cat.itacademy.battleship_api.dto.MatchResponse;
+import cat.itacademy.battleship_api.dto.PlayerScoreDTO;
 import cat.itacademy.battleship_api.exception.GameAccessDeniedException;
 import cat.itacademy.battleship_api.exception.GameNotFoundException;
 import cat.itacademy.battleship_api.exception.InvalidGameActionException;
@@ -24,6 +25,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -35,6 +37,7 @@ public class MatchService {
     private static final int MAX_CODE_ATTEMPTS = 10;
     private static final Duration WAITING_TTL = Duration.ofMinutes(30);
     private static final Duration SETUP_TTL = Duration.ofMinutes(60);
+    private static final Set<String> ALLOWED_EMOTES = Set.of("SALUTE", "NICE_SHOT", "OOPS", "GOOD_LUCK", "FIRE", "GG");
 
     private final SecureRandom random = new SecureRandom();
 
@@ -167,6 +170,9 @@ public class MatchService {
 
         match.setUpdatedAt(Instant.now());
         Match saved = matchRepository.save(match);
+        if (saved.getStatus() == MatchStatus.FINISHED) {
+            recordPvpResult(saved.getWinnerPlayerId(), saved.getOpponentId(saved.getWinnerPlayerId()));
+        }
         String eventType = saved.getStatus() == MatchStatus.FINISHED ? "MATCH_FINISHED" : "SHOT_FIRED";
         eventPublisher.publishShot(saved, eventType, player.getUsername(), normalizedCoordinate, hit, sunk);
         return MatchResponse.forPlayer(saved, player.getId());
@@ -189,8 +195,79 @@ public class MatchService {
 
         Match saved = matchRepository.save(match);
         log.info("Player {} surrendered PvP match {}", player.getUsername(), saved.getId());
+        recordPvpResult(saved.getWinnerPlayerId(), player.getId());
         eventPublisher.publishToPlayer(saved, saved.getOpponentId(player.getId()), "MATCH_FINISHED", player.getUsername());
         return MatchResponse.forPlayer(saved, player.getId());
+    }
+
+    public List<PlayerScoreDTO> getPvpRanking() {
+        return playerRepository.findTop10ByPvpGamesWonGreaterThanOrderByPvpGamesWonDesc(0)
+                .stream()
+                .map(p -> new PlayerScoreDTO(p.getUsername(), p.getPvpGamesWon()))
+                .toList();
+    }
+
+    public MatchResponse rematch(String matchId, String username) {
+        Player player = findPlayerOrThrow(username);
+        Match match = findParticipantMatchOrThrow(matchId, player.getId());
+
+        if (match.getStatus() != MatchStatus.FINISHED) {
+            throw new InvalidGameActionException("Rematch is only available for finished matches");
+        }
+
+        if (match.getRematchMatchId() != null) {
+            Match existing = findMatchOrThrow(match.getRematchMatchId());
+            return MatchResponse.forPlayer(existing, player.getId());
+        }
+
+        Instant now = Instant.now();
+        Match newMatch = Match.builder()
+                .roomCode(generateUniqueRoomCode())
+                .status(MatchStatus.SETUP)
+                .player1Id(match.getPlayer2Id())
+                .player1Username(match.getPlayer2Username())
+                .player2Id(match.getPlayer1Id())
+                .player2Username(match.getPlayer1Username())
+                .player1Board(new Board())
+                .player2Board(new Board())
+                .createdAt(now)
+                .updatedAt(now)
+                .expiresAt(now.plus(SETUP_TTL))
+                .build();
+
+        Match savedNew = matchRepository.save(newMatch);
+        match.setRematchMatchId(savedNew.getId());
+        match.setUpdatedAt(now);
+        matchRepository.save(match);
+
+        log.info("Created PvP rematch {} from match {} by {}", savedNew.getId(), match.getId(), player.getUsername());
+        eventPublisher.publishRematch(match.getId(), savedNew, player.getUsername());
+        return MatchResponse.forPlayer(savedNew, player.getId());
+    }
+
+    public void sendEmote(String matchId, String emote, String username) {
+        Player player = findPlayerOrThrow(username);
+        Match match = findParticipantMatchOrThrow(matchId, player.getId());
+        String normalized = emote == null ? "" : emote.trim().toUpperCase();
+        if (!ALLOWED_EMOTES.contains(normalized)) {
+            throw new InvalidGameActionException("Unsupported emote: " + emote);
+        }
+        eventPublisher.publishEmote(match, player.getUsername(), normalized);
+    }
+
+    private void recordPvpResult(Long winnerId, Long loserId) {
+        if (winnerId != null) {
+            playerRepository.findById(winnerId).ifPresent(p -> {
+                p.recordPvpWin();
+                playerRepository.save(p);
+            });
+        }
+        if (loserId != null) {
+            playerRepository.findById(loserId).ifPresent(p -> {
+                p.recordPvpLoss();
+                playerRepository.save(p);
+            });
+        }
     }
 
     public Long verifyParticipantAndGetPlayerId(String matchId, String username) {

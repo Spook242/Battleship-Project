@@ -6,7 +6,9 @@ const MATCH_EVENT_TYPES = [
     "OPPONENT_READY",
     "BATTLE_STARTED",
     "SHOT_FIRED",
-    "MATCH_FINISHED"
+    "MATCH_FINISHED",
+    "REMATCH_CREATED",
+    "EMOTE"
 ];
 
 export const realtimeClient = {

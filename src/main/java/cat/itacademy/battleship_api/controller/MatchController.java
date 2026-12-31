@@ -1,8 +1,10 @@
 package cat.itacademy.battleship_api.controller;
 
+import cat.itacademy.battleship_api.dto.EmoteRequest;
 import cat.itacademy.battleship_api.dto.FireRequest;
 import cat.itacademy.battleship_api.dto.JoinMatchRequest;
 import cat.itacademy.battleship_api.dto.MatchResponse;
+import cat.itacademy.battleship_api.dto.PlayerScoreDTO;
 import cat.itacademy.battleship_api.dto.StreamTicketResponse;
 import cat.itacademy.battleship_api.model.Ship;
 import cat.itacademy.battleship_api.service.MatchEventPublisher;
@@ -45,6 +47,12 @@ public class MatchController {
         return ResponseEntity.ok(response);
     }
 
+    @Operation(summary = "Get PvP ranking", description = "Returns the top 10 players ordered by PvP wins.")
+    @GetMapping("/ranking")
+    public ResponseEntity<List<PlayerScoreDTO>> getPvpRanking() {
+        return ResponseEntity.ok(matchService.getPvpRanking());
+    }
+
     @Operation(summary = "Get match state", description = "Returns the match state masked from the authenticated participant's perspective.")
     @GetMapping("/{matchId}")
     public ResponseEntity<MatchResponse> getMatch(@PathVariable String matchId, Authentication authentication) {
@@ -67,6 +75,19 @@ public class MatchController {
     @PostMapping("/{matchId}/surrender")
     public ResponseEntity<MatchResponse> surrender(@PathVariable String matchId, Authentication authentication) {
         return ResponseEntity.ok(matchService.surrender(matchId, authentication.getName()));
+    }
+
+    @Operation(summary = "Request a rematch", description = "Creates a new SETUP match with the same players and swapped first turn.")
+    @PostMapping("/{matchId}/rematch")
+    public ResponseEntity<MatchResponse> rematch(@PathVariable String matchId, Authentication authentication) {
+        return ResponseEntity.ok(matchService.rematch(matchId, authentication.getName()));
+    }
+
+    @Operation(summary = "Send a quick emote", description = "Broadcasts an allowed quick emote to both match participants via SSE.")
+    @PostMapping("/{matchId}/emote")
+    public ResponseEntity<Void> sendEmote(@PathVariable String matchId, @Valid @RequestBody EmoteRequest request, Authentication authentication) {
+        matchService.sendEmote(matchId, request.emote(), authentication.getName());
+        return ResponseEntity.noContent().build();
     }
 
     @Operation(summary = "Issue a one-time SSE stream ticket", description = "Issues a short-lived single-use ticket for opening the match SSE event stream.")

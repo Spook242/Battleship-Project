@@ -6,13 +6,18 @@ public record MatchEvent(
         String actor,
         String coordinate,
         Boolean hit,
-        Boolean sunk
+        Boolean sunk,
+        String message
 ) {
     public static MatchEvent state(String type, MatchResponse match, String actor) {
-        return new MatchEvent(type, match, actor, null, null, null);
+        return new MatchEvent(type, match, actor, null, null, null, null);
     }
 
     public static MatchEvent shot(String type, MatchResponse match, String actor, String coordinate, boolean hit, boolean sunk) {
-        return new MatchEvent(type, match, actor, coordinate, hit, sunk);
+        return new MatchEvent(type, match, actor, coordinate, hit, sunk, null);
+    }
+
+    public static MatchEvent emote(String actor, String emote) {
+        return new MatchEvent("EMOTE", null, actor, null, null, null, emote);
     }
 }

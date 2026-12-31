@@ -60,6 +60,7 @@ export const uiManager = {
         document.getElementById("lobby-modes").style.display = "flex";
         document.getElementById("waiting-room").style.display = "none";
         document.getElementById("lobby-greeting").innerText = `CAPTAIN ${username.toUpperCase()}`;
+        this.setPvpControlsVisible(false);
         this.hideLobbyError();
     },
 
@@ -104,8 +105,40 @@ export const uiManager = {
 
         document.getElementById("username").value = "";
         document.getElementById("password").value = "";
+        this.setPvpControlsVisible(false);
         this.hideLoginError();
         this.hideInviteBanner();
+    },
+
+    setRankingTab(mode) {
+        const cpuTab = document.getElementById("tab-ranking-cpu");
+        const pvpTab = document.getElementById("tab-ranking-pvp");
+        if (cpuTab) cpuTab.classList.toggle("active", mode !== "PVP");
+        if (pvpTab) pvpTab.classList.toggle("active", mode === "PVP");
+    },
+
+    setPvpControlsVisible(visible) {
+        const surrenderBtn = document.getElementById("btn-surrender");
+        const emoteBar = document.getElementById("pvp-emote-bar");
+        if (surrenderBtn) surrenderBtn.style.display = visible ? "inline-block" : "none";
+        if (emoteBar) emoteBar.style.display = visible ? "flex" : "none";
+    },
+
+    showEmoteToast(actor, emote) {
+        const labels = {
+            SALUTE: "🫡 Salute!",
+            GOOD_LUCK: "🍀 Good luck!",
+            NICE_SHOT: "🎯 Nice shot!",
+            OOPS: "😱 Oops!",
+            FIRE: "🔥 On fire!",
+            GG: "🤝 Good game!"
+        };
+        const toast = document.getElementById("emote-toast");
+        if (!toast) return;
+        toast.innerText = `${actor}: ${labels[emote] || emote}`;
+        toast.style.display = "block";
+        if (this.emoteTimeout) clearTimeout(this.emoteTimeout);
+        this.emoteTimeout = setTimeout(() => { toast.style.display = "none"; }, 2500);
     },
 
     updateStatusText(statusMessage, turnMessage) {

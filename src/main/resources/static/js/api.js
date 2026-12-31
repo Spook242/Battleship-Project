@@ -165,5 +165,38 @@ export const api = {
         });
         if (!response.ok) throw new Error(await parseErrorMessage(response, "Error opening real-time stream."));
         return await response.json();
+    },
+
+    async getPvpRanking() {
+        const response = await fetch(`${MATCH_URL}/ranking`);
+        if (!response.ok) throw new Error("Error obtaining PvP ranking.");
+        return await response.json();
+    },
+
+    async surrenderMatch(matchId, token) {
+        const response = await fetch(`${MATCH_URL}/${matchId}/surrender`, {
+            method: "POST",
+            headers: { "Authorization": "Bearer " + token }
+        });
+        if (!response.ok) throw new Error(await parseErrorMessage(response, "Error surrendering match."));
+        return await response.json();
+    },
+
+    async rematch(matchId, token) {
+        const response = await fetch(`${MATCH_URL}/${matchId}/rematch`, {
+            method: "POST",
+            headers: { "Authorization": "Bearer " + token }
+        });
+        if (!response.ok) throw new Error(await parseErrorMessage(response, "Error creating rematch."));
+        return await response.json();
+    },
+
+    async sendEmote(matchId, emote, token) {
+        const response = await fetch(`${MATCH_URL}/${matchId}/emote`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+            body: JSON.stringify({ emote })
+        });
+        if (!response.ok) throw new Error(await parseErrorMessage(response, "Error sending emote."));
     }
 };
