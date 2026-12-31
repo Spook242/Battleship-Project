@@ -55,7 +55,11 @@ export const audioManager = {
             audio.volume = 0.3;
             
             if (audio.paused) {
-                audio.play().catch(e => console.error("Error intro:", e));
+                audio.play().catch(e => {
+                    if (e.name !== "NotAllowedError") {
+                        console.error("Error intro:", e);
+                    }
+                });
             }
         }
     },
