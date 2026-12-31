@@ -1,9 +1,18 @@
 const API_URL = "/api/v1/games";
 const AUTH_URL = "/api/v1/auth";
 
+async function parseErrorMessage(response, fallback) {
+    try {
+        const errorData = await response.json();
+        return errorData.message || fallback;
+    } catch {
+        return fallback;
+    }
+}
+
 export const api = {
 
-async register(username, password) {
+    async register(username, password) {
         const response = await fetch(`${AUTH_URL}/register`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -11,8 +20,7 @@ async register(username, password) {
         });
 
         if (!response.ok) {
-            const errorData = await response.json();
-            throw new Error(errorData.message || "Register error.");
+            throw new Error(await parseErrorMessage(response, "Register error."));
         }
         return await response.json();
     },
@@ -25,7 +33,7 @@ async register(username, password) {
         });
 
         if (!response.ok) {
-            throw new Error("Incorrect credentials");
+            throw new Error(await parseErrorMessage(response, "Incorrect credentials"));
         }
         return await response.json();
     },
