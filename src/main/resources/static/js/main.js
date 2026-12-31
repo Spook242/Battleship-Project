@@ -31,7 +31,7 @@ async function loginUser() {
         uiManager.showRadarAlert("LOGIN SUCCESSFUL", "Welcome back, Captain! Accessing command center...", 5000);
         audioManager.playSonar();
 
-        await createGame(usernameInput);
+        await enterLobby(usernameInput, authResponse.token);
     } catch (error) {
         uiManager.showLoginError("⚠️ " + error.message + " ⚠️");
     }
@@ -55,9 +55,76 @@ async function registerUser() {
         uiManager.showRadarAlert("NEW CAPTAIN REGISTERED", "Welcome aboard! Entering command center...", 5000);
         audioManager.playSonar();
 
-        await createGame(usernameInput);
+        await enterLobby(usernameInput, authResponse.token);
     } catch (error) {
         uiManager.showLoginError("⚠️ " + error.message + " ⚠️");
+    }
+}
+
+async function enterLobby(username, token) {
+    gameState.token = token;
+    gameState.username = username;
+    uiManager.hideInviteBanner();
+
+    if (window.location.search.includes("room=")) {
+        window.history.replaceState({}, document.title, window.location.pathname);
+    }
+
+    const pendingCode = gameState.pendingRoomCode;
+    gameState.pendingRoomCode = null;
+    if (pendingCode) {
+        uiManager.showLobbyPanel(username);
+        await joinPvpRoom(pendingCode);
+    } else {
+        uiManager.showLobbyPanel(username);
+    }
+}
+
+async function createPvpRoom() {
+    uiManager.hideLobbyError();
+    try {
+        const match = await api.createMatch(gameState.token || localStorage.getItem('jwt_token'));
+        gameState.mode = "PVP";
+        gameState.matchId = match.id;
+        gameState.roomCode = match.roomCode;
+        gameState.opponentUsername = null;
+        uiManager.showWaitingRoom(match);
+    } catch (error) {
+        uiManager.showLobbyError("⚠️ " + error.message);
+    }
+}
+
+async function joinPvpRoom(rawCode) {
+    const code = (rawCode || "").trim().toUpperCase();
+    if (!/^[A-Z2-9]{6}$/.test(code)) {
+        uiManager.showLobbyError("⚠️ Enter a valid 6-character room code.");
+        return;
+    }
+    uiManager.hideLobbyError();
+    try {
+        const match = await api.joinMatch(code, gameState.token || localStorage.getItem('jwt_token'));
+        gameState.mode = "PVP";
+        gameState.matchId = match.id;
+        gameState.roomCode = match.roomCode;
+        gameState.opponentUsername = match.opponentUsername;
+        uiManager.showWaitingRoom(match);
+    } catch (error) {
+        uiManager.showLobbyError("⚠️ " + error.message);
+    }
+}
+
+async function copyInviteLink() {
+    if (!gameState.roomCode) return;
+    const url = `${window.location.origin}/?room=${gameState.roomCode}`;
+    const btn = document.getElementById("btn-copy-invite");
+    try {
+        await navigator.clipboard.writeText(url);
+        if (btn) {
+            btn.innerText = "COPIED! ✅";
+            setTimeout(() => { btn.innerText = "📋 COPY INVITE LINK"; }, 2000);
+        }
+    } catch {
+        uiManager.showLobbyError(`Copy this link: ${url}`);
     }
 }
 
@@ -277,6 +344,24 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById("btn-close-ranking").addEventListener("click", () => uiManager.closeRanking());
     document.getElementById("btn-new-game").addEventListener("click", restartGame);
     document.getElementById("btn-exit-game").addEventListener("click", exitToMenu);
+
+    document.getElementById("btn-play-cpu").addEventListener("click", () => createGame(gameState.username));
+    document.getElementById("btn-create-room").addEventListener("click", createPvpRoom);
+    document.getElementById("join-room-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        joinPvpRoom(document.getElementById("room-code-input").value);
+    });
+    document.getElementById("btn-copy-invite").addEventListener("click", copyInviteLink);
+    document.getElementById("btn-leave-room").addEventListener("click", () => uiManager.showLobbyPanel(gameState.username));
+    document.getElementById("btn-lobby-ranking").addEventListener("click", showRanking);
+    document.getElementById("btn-logout").addEventListener("click", exitToMenu);
+
+    const roomParam = (new URLSearchParams(window.location.search).get("room") || "").trim().toUpperCase();
+    if (/^[A-Z2-9]{6}$/.test(roomParam)) {
+        gameState.pendingRoomCode = roomParam;
+        document.getElementById("room-code-input").value = roomParam;
+        uiManager.showInviteBanner(roomParam);
+    }
 
     audioManager.playIntro();
 

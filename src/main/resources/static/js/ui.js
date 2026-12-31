@@ -37,8 +37,56 @@ export const uiManager = {
         if (errorMsg) errorMsg.style.display = "none";
     },
 
+    showInviteBanner(roomCode) {
+        const banner = document.getElementById("invite-banner");
+        if (banner) {
+            banner.innerText = `🔗 ROOM INVITE: ${roomCode} — LOG IN TO JOIN!`;
+            banner.style.display = "block";
+        }
+    },
+
+    hideInviteBanner() {
+        const banner = document.getElementById("invite-banner");
+        if (banner) banner.style.display = "none";
+    },
+
+    showLobbyPanel(username) {
+        document.getElementById("login-panel").style.display = "none";
+        document.getElementById("game-panel").style.display = "none";
+        document.getElementById("game-over-modal").style.display = "none";
+        document.getElementById("full-screen-bg").style.display = "block";
+        document.getElementById("game-title").style.display = "block";
+        document.getElementById("lobby-panel").style.display = "flex";
+        document.getElementById("lobby-modes").style.display = "flex";
+        document.getElementById("waiting-room").style.display = "none";
+        document.getElementById("lobby-greeting").innerText = `CAPTAIN ${username.toUpperCase()}`;
+        this.hideLobbyError();
+    },
+
+    showWaitingRoom(match) {
+        document.getElementById("lobby-panel").style.display = "flex";
+        document.getElementById("lobby-modes").style.display = "none";
+        document.getElementById("waiting-room").style.display = "flex";
+        document.getElementById("waiting-room-code").innerText = match.roomCode;
+        document.getElementById("waiting-room-status").innerText = match.status === "SETUP"
+            ? `Opponent joined: ${match.opponentUsername}! Match ready.`
+            : "Waiting for opponent to join...";
+        this.hideLobbyError();
+    },
+
+    showLobbyError(message) {
+        const el = document.getElementById("lobby-error");
+        if (el) { el.innerText = message; el.style.display = "block"; }
+    },
+
+    hideLobbyError() {
+        const el = document.getElementById("lobby-error");
+        if (el) el.style.display = "none";
+    },
+
     showGamePanel() {
         document.getElementById("login-panel").style.display = "none";
+        document.getElementById("lobby-panel").style.display = "none";
         document.getElementById("full-screen-bg").style.display = "none";
         document.getElementById("game-title").style.display = "none";
         document.getElementById("game-panel").style.display = "block";
@@ -48,6 +96,7 @@ export const uiManager = {
     returnToMenu() {
         document.getElementById("game-over-modal").style.display = "none";
         document.getElementById("game-panel").style.display = "none";
+        document.getElementById("lobby-panel").style.display = "none";
 
         document.getElementById("login-panel").style.display = "inline-flex";
         document.getElementById("full-screen-bg").style.display = "block";
@@ -56,6 +105,7 @@ export const uiManager = {
         document.getElementById("username").value = "";
         document.getElementById("password").value = "";
         this.hideLoginError();
+        this.hideInviteBanner();
     },
 
     updateStatusText(statusMessage, turnMessage) {

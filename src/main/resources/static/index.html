@@ -18,6 +18,7 @@
 
     <div id="login-panel">
         <h1>CAPTAIN'S LOG</h1>
+        <div id="invite-banner" class="invite-banner"></div>
 
         <form id="login-form">
             <input type="text" id="username" placeholder="Enter your Nickname" autocomplete="username">
@@ -34,6 +35,35 @@
         <button type="button" id="btn-ranking" class="btn-ranking">
             🏆 HALL OF FAME
         </button>
+    </div>
+
+    <div id="lobby-panel" class="lobby-panel">
+        <h1 id="lobby-greeting">COMMAND CENTER</h1>
+        <div id="lobby-error" class="error-msg"></div>
+
+        <div id="lobby-modes" class="lobby-section">
+            <button type="button" id="btn-play-cpu" class="btn-login">⚔️ PLAY VS CPU</button>
+            <div class="lobby-divider">OR PLAY VS A FRIEND</div>
+            <button type="button" id="btn-create-room" class="btn-register">🌐 CREATE PRIVATE ROOM</button>
+
+            <form id="join-room-form" class="join-room-form">
+                <input type="text" id="room-code-input" maxlength="6" placeholder="ROOM CODE" autocomplete="off">
+                <button type="submit" id="btn-join-room" class="btn-ranking">JOIN</button>
+            </form>
+
+            <div class="lobby-footer">
+                <button type="button" id="btn-lobby-ranking" class="btn-ranking">🏆 HALL OF FAME</button>
+                <button type="button" id="btn-logout" class="btn-exit">LOGOUT</button>
+            </div>
+        </div>
+
+        <div id="waiting-room" class="waiting-room">
+            <p class="waiting-label">SHARE THIS ROOM CODE</p>
+            <div id="waiting-room-code" class="room-code-badge">------</div>
+            <button type="button" id="btn-copy-invite" class="btn-register">📋 COPY INVITE LINK</button>
+            <p id="waiting-room-status" class="waiting-status">Waiting for opponent to join...</p>
+            <button type="button" id="btn-leave-room" class="btn-exit">BACK TO LOBBY</button>
+        </div>
     </div>
 
     <div id="ranking-modal" class="modal-overlay">

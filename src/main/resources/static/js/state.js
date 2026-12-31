@@ -6,6 +6,11 @@ export const gameState = {
     currentTurn: null,
     username: "",
     token: null,
+    mode: "CPU",
+    matchId: null,
+    roomCode: null,
+    opponentUsername: null,
+    pendingRoomCode: null,
 
     setup: {
         isActive: false,
@@ -28,6 +33,10 @@ export const gameState = {
         this.isRequestInFlight = false;
         this.currentTurn = null;
         this.token = null;
+        this.mode = "CPU";
+        this.matchId = null;
+        this.roomCode = null;
+        this.opponentUsername = null;
 
         this.setup.isActive = false;
         this.setup.isHorizontal = true;
@@ -39,6 +48,7 @@ export const gameState = {
     fullReset() {
         this.reset();
         this.username = "";
+        this.pendingRoomCode = null;
         localStorage.removeItem("jwt_token");
     },
 
