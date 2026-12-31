@@ -43,7 +43,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/v1/games/ranking", "/api/v1/auth/**").permitAll()
 
 
-                .requestMatchers("/api/v1/games/**").authenticated()
+                .requestMatchers("/api/v1/games/**", "/api/v1/matches/**").authenticated()
 
                 .anyRequest().authenticated()).sessionManagement(session -> session.sessionCreationPolicy(STATELESS)).addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
