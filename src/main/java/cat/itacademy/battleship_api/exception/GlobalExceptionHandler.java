@@ -1,6 +1,7 @@
 package cat.itacademy.battleship_api.exception;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -43,6 +44,18 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleUsernameConflict(UsernameAlreadyExistsException exception) {
         log.warn("Registration conflict: {}", exception.getMessage());
         return buildResponse(HttpStatus.CONFLICT, exception.getMessage());
+    }
+
+    @ExceptionHandler(MatchConflictException.class)
+    public ResponseEntity<ErrorResponse> handleMatchConflict(MatchConflictException exception) {
+        log.warn("Match conflict: {}", exception.getMessage());
+        return buildResponse(HttpStatus.CONFLICT, exception.getMessage());
+    }
+
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ResponseEntity<ErrorResponse> handleOptimisticLock(OptimisticLockingFailureException exception) {
+        log.warn("Optimistic locking conflict: {}", exception.getMessage());
+        return buildResponse(HttpStatus.CONFLICT, "Concurrent modification detected, please retry");
     }
 
     @ExceptionHandler({InvalidMoveException.class, InvalidGameActionException.class})
