@@ -12,4 +12,8 @@ public interface MatchEventPublisher {
     void publishToBoth(Match match, String type, String actor);
 
     void publishShot(Match match, String type, String actor, String coordinate, boolean hit, boolean sunk);
+
+    void publishRematch(String previousMatchId, Match newMatch, String actor);
+
+    void publishEmote(Match match, String actor, String emote);
 }

@@ -143,6 +143,7 @@ function startPvpSetup(match) {
     audioManager.stopAllMusic();
     audioManager.playIntro();
     uiManager.showGamePanel();
+    uiManager.setPvpControlsVisible(true);
     setupManager.start(handlePvpSetupComplete);
 
     if (match.opponentReady) {
@@ -195,6 +196,7 @@ function syncPvpMatch(match) {
             }
         } else {
             uiManager.showGamePanel();
+            uiManager.setPvpControlsVisible(true);
             renderPvpBoards(match);
             document.getElementById("cpu-board").style.opacity = "0.5";
             uiManager.updateStatusText("FLEET DEPLOYED!", `WAITING FOR ${oppName}...`);
@@ -202,6 +204,7 @@ function syncPvpMatch(match) {
     } else if (match.status === "PLAYING") {
         setupManager.cancel();
         uiManager.showGamePanel();
+        uiManager.setPvpControlsVisible(true);
         document.getElementById("cpu-board").style.opacity = "1";
         gameState.currentTurn = match.yourTurn ? "PLAYER" : "OPPONENT";
         renderPvpBoards(match);
@@ -212,10 +215,10 @@ function syncPvpMatch(match) {
     } else if (match.status === "FINISHED") {
         if (gameState.isFinished) return;
         setupManager.cancel();
-        realtimeClient.disconnect();
         gameState.clearPvpSession();
         gameState.isFinished = true;
         gameState.currentTurn = null;
+        uiManager.setPvpControlsVisible(false);
         uiManager.showGamePanel();
         document.getElementById("cpu-board").style.opacity = "1";
         renderPvpBoards(match);
@@ -253,7 +256,24 @@ function applyShotFeedback(event) {
 }
 
 function handleMatchEvent(event) {
-    if (!event || !event.match) return;
+    if (!event) return;
+
+    if (event.type === "EMOTE") {
+        uiManager.showEmoteToast(event.actor, event.message);
+        return;
+    }
+
+    if (!event.match) return;
+
+    if (event.type === "REMATCH_CREATED") {
+        if (gameState.matchId === event.match.id && !gameState.isFinished) return;
+        uiManager.stopConfetti();
+        uiManager.stopVideo();
+        gameState.savePvpSession(event.match);
+        realtimeClient.connect(event.match.id, gameState.token || localStorage.getItem('jwt_token'), handleMatchEvent);
+        startPvpSetup(event.match);
+        return;
+    }
 
     if (event.type === "OPPONENT_JOINED") {
         uiManager.showRadarAlert("OPPONENT JOINED", `${event.actor} entered the room! Deploy your fleet.`, 3500);
@@ -342,6 +362,8 @@ async function createGame(authenticatedUsername) {
     try {
         const game = await api.createGame(token);
 
+        gameState.mode = "CPU";
+        uiManager.setPvpControlsVisible(false);
         gameState.saveSession(token, game.id, usernameToUse);
         gameState.currentTurn = game.turn;
 
@@ -512,21 +534,31 @@ function checkGameStatus(game) {
     }
 }
 
-async function showRanking() {
+async function showRanking(mode = "CPU") {
+    uiManager.setRankingTab(mode);
     uiManager.showRankingLoading();
     try {
-        const ranking = await api.getRanking();
+        const ranking = mode === "PVP" ? await api.getPvpRanking() : await api.getRanking();
         uiManager.renderRankingList(ranking);
     } catch (error) {
         uiManager.showRankingError();
     }
 }
 
-function restartGame() {
+async function surrenderPvpMatch() {
+    if (gameState.mode !== "PVP" || !gameState.matchId || gameState.isFinished) return;
+    if (!window.confirm("Surrender this match?")) return;
+    try {
+        const match = await api.surrenderMatch(gameState.matchId, gameState.token || localStorage.getItem('jwt_token'));
+        syncPvpMatch(match);
+    } catch (error) {
+        uiManager.showRadarAlert("ERROR", error.message, 3500);
+    }
+}
+
+async function restartGame() {
     clearPendingTimers();
     setupManager.cancel();
-    realtimeClient.disconnect();
-    gameState.clearPvpSession();
     lastProcessedShotKey = null;
 
     audioManager.stopAllMusic();
@@ -536,6 +568,22 @@ function restartGame() {
     if (gameState.mode === "PVP") {
         const savedUsername = gameState.username;
         const savedToken = gameState.token || localStorage.getItem('jwt_token');
+        const finishedMatchId = gameState.matchId;
+
+        if (finishedMatchId && savedToken) {
+            try {
+                const newMatch = await api.rematch(finishedMatchId, savedToken);
+                gameState.savePvpSession(newMatch);
+                realtimeClient.connect(newMatch.id, savedToken, handleMatchEvent);
+                startPvpSetup(newMatch);
+                return;
+            } catch (error) {
+                console.error("Error requesting rematch:", error);
+            }
+        }
+
+        realtimeClient.disconnect();
+        gameState.clearPvpSession();
         gameState.reset();
         gameState.username = savedUsername;
         gameState.token = savedToken;
@@ -544,6 +592,8 @@ function restartGame() {
         return;
     }
 
+    realtimeClient.disconnect();
+    gameState.clearPvpSession();
     gameState.reset();
     createGame();
 }
@@ -569,10 +619,21 @@ document.addEventListener('DOMContentLoaded', () => {
         loginUser();
     });
     document.getElementById("btn-register").addEventListener("click", registerUser);
-    document.getElementById("btn-ranking").addEventListener("click", showRanking);
+    document.getElementById("btn-ranking").addEventListener("click", () => showRanking("CPU"));
+    document.getElementById("tab-ranking-cpu").addEventListener("click", () => showRanking("CPU"));
+    document.getElementById("tab-ranking-pvp").addEventListener("click", () => showRanking("PVP"));
     document.getElementById("btn-close-ranking").addEventListener("click", () => uiManager.closeRanking());
     document.getElementById("btn-new-game").addEventListener("click", restartGame);
     document.getElementById("btn-exit-game").addEventListener("click", exitToMenu);
+    document.getElementById("btn-surrender").addEventListener("click", surrenderPvpMatch);
+    document.querySelectorAll(".emote-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+            if (gameState.mode === "PVP" && gameState.matchId) {
+                api.sendEmote(gameState.matchId, btn.dataset.emote, gameState.token || localStorage.getItem('jwt_token'))
+                    .catch(err => console.error("Error sending emote:", err));
+            }
+        });
+    });
 
     document.getElementById("btn-play-cpu").addEventListener("click", () => createGame(gameState.username));
     document.getElementById("btn-create-room").addEventListener("click", createPvpRoom);
@@ -586,7 +647,7 @@ document.addEventListener('DOMContentLoaded', () => {
         gameState.clearPvpSession();
         uiManager.showLobbyPanel(gameState.username);
     });
-    document.getElementById("btn-lobby-ranking").addEventListener("click", showRanking);
+    document.getElementById("btn-lobby-ranking").addEventListener("click", () => showRanking("CPU"));
     document.getElementById("btn-logout").addEventListener("click", exitToMenu);
 
     const roomParam = (new URLSearchParams(window.location.search).get("room") || "").trim().toUpperCase();

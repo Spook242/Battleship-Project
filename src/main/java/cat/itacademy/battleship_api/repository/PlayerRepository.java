@@ -13,4 +13,6 @@ public interface PlayerRepository extends JpaRepository<Player, Long> {
     Optional<Player> findByUsername(String username);
 
     List<Player> findTop10ByGamesWonGreaterThanOrderByGamesWonDesc(int minWins);
+
+    List<Player> findTop10ByPvpGamesWonGreaterThanOrderByPvpGamesWonDesc(int minWins);
 }

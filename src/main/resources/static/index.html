@@ -69,6 +69,10 @@
     <div id="ranking-modal" class="modal-overlay">
         <div class="modal-content-ranking">
             <h2>🏆 TOP CAPTAINS 🏆</h2>
+            <div class="ranking-tabs">
+                <button type="button" id="tab-ranking-cpu" class="ranking-tab active">🤖 VS CPU</button>
+                <button type="button" id="tab-ranking-pvp" class="ranking-tab">⚔️ PVP</button>
+            </div>
             <div id="ranking-list" class="ranking-list">
                 <p>Loading data...</p>
             </div>
@@ -80,7 +84,18 @@
         <div class="status-bar">
             <span id="turn-indicator">Turn: PREPARING...</span>
             <span id="game-status">Status: IN PROGRESS</span>
+            <button type="button" id="btn-surrender" class="btn-surrender">🏳️ SURRENDER</button>
         </div>
+
+        <div id="pvp-emote-bar" class="pvp-emote-bar">
+            <button type="button" class="emote-btn" data-emote="SALUTE" title="Salute">🫡</button>
+            <button type="button" class="emote-btn" data-emote="GOOD_LUCK" title="Good luck">🍀</button>
+            <button type="button" class="emote-btn" data-emote="NICE_SHOT" title="Nice shot!">🎯</button>
+            <button type="button" class="emote-btn" data-emote="OOPS" title="Oops!">😱</button>
+            <button type="button" class="emote-btn" data-emote="FIRE" title="On fire!">🔥</button>
+            <button type="button" class="emote-btn" data-emote="GG" title="GG!">🤝</button>
+        </div>
+        <div id="emote-toast" class="emote-toast"></div>
 
         <div class="boards-container">
             <div class="side-column left-column">

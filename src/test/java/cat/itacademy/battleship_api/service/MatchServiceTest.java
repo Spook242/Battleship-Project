@@ -1,6 +1,7 @@
 package cat.itacademy.battleship_api.service;
 
 import cat.itacademy.battleship_api.dto.MatchResponse;
+import cat.itacademy.battleship_api.dto.PlayerScoreDTO;
 import cat.itacademy.battleship_api.exception.GameAccessDeniedException;
 import cat.itacademy.battleship_api.exception.InvalidGameActionException;
 import cat.itacademy.battleship_api.exception.InvalidMoveException;
@@ -234,5 +235,99 @@ class MatchServiceTest {
         assertThrows(GameAccessDeniedException.class, () -> matchService.getMatch("match-1", "Intruder"));
         assertThrows(GameAccessDeniedException.class, () -> matchService.fire("match-1", "A1", "Intruder"));
         assertThrows(GameAccessDeniedException.class, () -> matchService.surrender("match-1", "Intruder"));
+    }
+
+    @Test
+    void fireAndSurrender_ShouldRecordPvpWinAndLossStats() {
+        Player alice = player(1L, "Alice");
+        Player bob = player(2L, "Bob");
+        Ship sunkShip = Ship.builder().size(2).cells(List.of("A1", "A2")).hits(List.of("A1", "A2")).sunk(true).build();
+        Match match = Match.builder()
+                .id("match-1").roomCode("K7P9QM").status(MatchStatus.PLAYING)
+                .player1Id(1L).player1Username("Alice").player1Board(new Board())
+                .player2Id(2L).player2Username("Bob")
+                .player2Board(Board.builder().ships(List.of(sunkShip)).build())
+                .currentTurnPlayerId(1L)
+                .build();
+
+        when(playerRepository.findByUsername("Alice")).thenReturn(Optional.of(alice));
+        when(playerRepository.findById(1L)).thenReturn(Optional.of(alice));
+        when(playerRepository.findById(2L)).thenReturn(Optional.of(bob));
+        when(matchRepository.findById("match-1")).thenReturn(Optional.of(match));
+        when(boardService.processShot(match.getPlayer2Board(), "A2")).thenReturn(true);
+        when(matchRepository.save(any(Match.class))).thenAnswer(i -> i.getArgument(0));
+
+        matchService.fire("match-1", "A2", "Alice");
+
+        assertEquals(1, alice.getPvpGamesPlayed());
+        assertEquals(1, alice.getPvpGamesWon());
+        assertEquals(1, bob.getPvpGamesPlayed());
+        assertEquals(0, bob.getPvpGamesWon());
+    }
+
+    @Test
+    void getPvpRanking_ShouldReturnTopPlayersByPvpWins() {
+        Player alice = Player.builder().id(1L).username("Alice").pvpGamesWon(5).build();
+        Player bob = Player.builder().id(2L).username("Bob").pvpGamesWon(2).build();
+        when(playerRepository.findTop10ByPvpGamesWonGreaterThanOrderByPvpGamesWonDesc(0))
+                .thenReturn(List.of(alice, bob));
+
+        List<PlayerScoreDTO> ranking = matchService.getPvpRanking();
+
+        assertEquals(2, ranking.size());
+        assertEquals(new PlayerScoreDTO("Alice", 5), ranking.get(0));
+        assertEquals(new PlayerScoreDTO("Bob", 2), ranking.get(1));
+    }
+
+    @Test
+    void rematch_ShouldCreateSwappedSetupMatchAndBeIdempotent() {
+        Player alice = player(1L, "Alice");
+        Player bob = player(2L, "Bob");
+        Match finished = Match.builder()
+                .id("match-1").roomCode("K7P9QM").status(MatchStatus.FINISHED)
+                .player1Id(1L).player1Username("Alice").player1Board(new Board())
+                .player2Id(2L).player2Username("Bob").player2Board(new Board())
+                .build();
+
+        when(playerRepository.findByUsername("Alice")).thenReturn(Optional.of(alice));
+        when(playerRepository.findByUsername("Bob")).thenReturn(Optional.of(bob));
+        when(matchRepository.findById("match-1")).thenReturn(Optional.of(finished));
+        when(matchRepository.existsByRoomCode(anyString())).thenReturn(false);
+        when(matchRepository.save(any(Match.class))).thenAnswer(i -> {
+            Match m = i.getArgument(0);
+            if (m.getId() == null) m.setId("match-2");
+            return m;
+        });
+
+        MatchResponse first = matchService.rematch("match-1", "Alice");
+        assertEquals("match-2", first.id());
+        assertEquals(MatchStatus.SETUP, first.status());
+        assertEquals("match-2", finished.getRematchMatchId());
+        verify(eventPublisher).publishRematch(eq("match-1"), any(Match.class), eq("Alice"));
+
+        Match existing = Match.builder()
+                .id("match-2").roomCode("R2M3T4").status(MatchStatus.SETUP)
+                .player1Id(2L).player1Username("Bob").player1Board(new Board())
+                .player2Id(1L).player2Username("Alice").player2Board(new Board())
+                .build();
+        when(matchRepository.findById("match-2")).thenReturn(Optional.of(existing));
+
+        MatchResponse second = matchService.rematch("match-1", "Bob");
+        assertEquals("match-2", second.id());
+        verify(eventPublisher, times(1)).publishRematch(eq("match-1"), any(Match.class), anyString());
+    }
+
+    @Test
+    void sendEmote_ShouldPublishAllowedEmoteAndRejectUnsupported() {
+        Match match = Match.builder()
+                .id("match-1").roomCode("K7P9QM").status(MatchStatus.PLAYING)
+                .player1Id(1L).player2Id(2L).build();
+        when(playerRepository.findByUsername("Alice")).thenReturn(Optional.of(player(1L, "Alice")));
+        when(matchRepository.findById("match-1")).thenReturn(Optional.of(match));
+
+        matchService.sendEmote("match-1", "nice_shot", "Alice");
+        verify(eventPublisher).publishEmote(match, "Alice", "NICE_SHOT");
+
+        assertThrows(InvalidGameActionException.class, () -> matchService.sendEmote("match-1", "SPAM", "Alice"));
     }
 }

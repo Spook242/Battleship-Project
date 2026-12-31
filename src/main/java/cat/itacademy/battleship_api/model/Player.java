@@ -29,6 +29,14 @@ public class Player {
     @Column(nullable = false)
     private int gamesWon = 0;
 
+    @Builder.Default
+    @Column(name = "pvp_games_played", nullable = false)
+    private int pvpGamesPlayed = 0;
+
+    @Builder.Default
+    @Column(name = "pvp_games_won", nullable = false)
+    private int pvpGamesWon = 0;
+
     @Column(nullable = false)
     private String password;
 
@@ -39,5 +47,14 @@ public class Player {
 
     public void recordLoss() {
         this.gamesPlayed++;
+    }
+
+    public void recordPvpWin() {
+        this.pvpGamesPlayed++;
+        this.pvpGamesWon++;
+    }
+
+    public void recordPvpLoss() {
+        this.pvpGamesPlayed++;
     }
 }
