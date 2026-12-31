@@ -136,5 +136,34 @@ export const api = {
         });
         if (!response.ok) throw new Error(await parseErrorMessage(response, "Error loading match."));
         return await response.json();
+    },
+
+    async readyMatch(matchId, ships, token) {
+        const response = await fetch(`${MATCH_URL}/${matchId}/ready`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+            body: JSON.stringify(ships)
+        });
+        if (!response.ok) throw new Error(await parseErrorMessage(response, "Error deploying fleet."));
+        return await response.json();
+    },
+
+    async fireMatch(matchId, coordinate, token) {
+        const response = await fetch(`${MATCH_URL}/${matchId}/fire`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+            body: JSON.stringify({ coordinate })
+        });
+        if (!response.ok) throw new Error(await parseErrorMessage(response, "Error firing shot."));
+        return await response.json();
+    },
+
+    async issueStreamTicket(matchId, token) {
+        const response = await fetch(`${MATCH_URL}/${matchId}/stream-ticket`, {
+            method: "POST",
+            headers: { "Authorization": "Bearer " + token }
+        });
+        if (!response.ok) throw new Error(await parseErrorMessage(response, "Error opening real-time stream."));
+        return await response.json();
     }
 };
