@@ -35,6 +35,8 @@ class MatchServiceTest {
     private PlayerRepository playerRepository;
     @Mock
     private BoardService boardService;
+    @Mock
+    private MatchEventPublisher eventPublisher;
 
     @InjectMocks
     private MatchService matchService;
@@ -88,6 +90,7 @@ class MatchServiceTest {
         assertEquals(MatchStatus.SETUP, response.status());
         assertEquals("Bob", response.myUsername());
         assertEquals("Alice", response.opponentUsername());
+        verify(eventPublisher).publishToPlayer(waiting, 1L, "OPPONENT_JOINED", "Bob");
     }
 
     @Test
@@ -128,6 +131,7 @@ class MatchServiceTest {
         assertEquals(MatchStatus.SETUP, afterAlice.status());
         assertTrue(afterAlice.myReady());
         assertFalse(afterAlice.opponentReady());
+        verify(eventPublisher).publishToPlayer(match, 2L, "OPPONENT_READY", "Alice");
 
         assertThrows(MatchConflictException.class, () -> matchService.placeFleetAndReady("match-1", fleet, "Alice"));
 
@@ -138,6 +142,7 @@ class MatchServiceTest {
         assertFalse(afterBob.yourTurn());
         assertEquals(1L, match.getCurrentTurnPlayerId());
         assertNull(match.getExpiresAt());
+        verify(eventPublisher).publishToBoth(match, "BATTLE_STARTED", "Bob");
     }
 
     @Test
@@ -161,11 +166,13 @@ class MatchServiceTest {
         MatchResponse hitRes = matchService.fire("match-1", "A1", "Alice");
         assertTrue(hitRes.yourTurn());
         assertEquals(MatchStatus.PLAYING, hitRes.status());
+        verify(eventPublisher).publishShot(match, "SHOT_FIRED", "Alice", "A1", true, false);
 
         when(boardService.processShot(match.getPlayer2Board(), "C3")).thenReturn(false);
         MatchResponse missRes = matchService.fire("match-1", "C3", "Alice");
         assertFalse(missRes.yourTurn());
         assertEquals(2L, match.getCurrentTurnPlayerId());
+        verify(eventPublisher).publishShot(match, "SHOT_FIRED", "Alice", "C3", false, false);
     }
 
     @Test
@@ -190,6 +197,7 @@ class MatchServiceTest {
         assertEquals(Boolean.TRUE, response.youWon());
         assertEquals(FinishReason.ALL_SHIPS_SUNK, response.finishReason());
         assertNull(match.getCurrentTurnPlayerId());
+        verify(eventPublisher).publishShot(match, "MATCH_FINISHED", "Alice", "A2", true, true);
     }
 
     @Test
@@ -211,6 +219,7 @@ class MatchServiceTest {
         assertEquals(Boolean.FALSE, response.youWon());
         assertEquals(FinishReason.SURRENDER, response.finishReason());
         assertEquals(1L, match.getWinnerPlayerId());
+        verify(eventPublisher).publishToPlayer(match, 1L, "MATCH_FINISHED", "Bob");
     }
 
     @Test
